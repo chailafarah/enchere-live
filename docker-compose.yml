@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-enchere}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-enchere}
+      POSTGRES_DB: ${POSTGRES_DB:-enchere_live}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  back:
+    build: ./back
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  front:
+    build: ./front
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      back:
+        condition: service_healthy
+
+volumes:
+  db-data:
