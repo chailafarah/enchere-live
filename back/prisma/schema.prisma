@@ -1,0 +1,110 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum LotStatus {
+  SCHEDULED
+  OPEN
+  CLOSED
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  email         String         @unique
+  username      String         @unique
+  passwordHash  String
+  role          Role           @default(USER)
+  createdAt     DateTime       @default(now())
+  bids          Bid[]
+  messages      Message[]
+  news          News[]
+  notifications Notification[]
+  bans          Ban[]
+  lotsWon       Lot[]          @relation("LotWinner")
+}
+
+model Lot {
+  id              Int       @id @default(autoincrement())
+  title           String
+  description     String
+  startPrice      Int
+  currentPrice    Int
+  durationSeconds Int
+  status          LotStatus @default(SCHEDULED)
+  startsAt        DateTime
+  endsAt          DateTime?
+  winnerId        Int?
+  winner          User?     @relation("LotWinner", fields: [winnerId], references: [id])
+  createdAt       DateTime  @default(now())
+  bids            Bid[]
+  messages        Message[]
+  bans            Ban[]
+
+  @@index([status])
+}
+
+model Bid {
+  id        Int      @id @default(autoincrement())
+  amount    Int
+  lotId     Int
+  lot       Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([lotId, createdAt])
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  text      String
+  lotId     Int
+  lot       Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([lotId, createdAt])
+}
+
+model News {
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String
+  authorId  Int
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  text      String
+  read      Boolean  @default(false)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Ban {
+  lotId     Int
+  lot       Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([lotId, userId])
+}

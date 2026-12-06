@@ -5,6 +5,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-enchere}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-enchere}
       POSTGRES_DB: ${POSTGRES_DB:-enchere_live}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -15,6 +17,8 @@ services:
 
   back:
     build: ./back
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-enchere}:${POSTGRES_PASSWORD:-enchere}@db:5432/${POSTGRES_DB:-enchere_live}
     depends_on:
       db:
         condition: service_healthy
