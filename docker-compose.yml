@@ -19,6 +19,8 @@ services:
     build: ./back
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-enchere}:${POSTGRES_PASSWORD:-enchere}@db:5432/${POSTGRES_DB:-enchere_live}
+      JWT_SECRET: ${JWT_SECRET:-secret-de-developpement-a-changer}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     depends_on:
       db:
         condition: service_healthy

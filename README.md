@@ -6,8 +6,8 @@ Site d'enchères en direct (WebSocket et SSE). Projet Web Temps Réel, ESGI 2026
 
 | Prénom | NOM | Classe |
 |---|---|---|
-| Chaimaa | faris | 5IWB |
-| Farid | gouirah| 5IWB |
+| Chaimaa | FARIS | 5IWB |
+| Farid | GOUIRAH | 5IWB |
 
 ## Technologies
 
@@ -58,13 +58,13 @@ La commande `docker compose exec back npm run seed` vide la base puis la remplit
 | Rôle | Email | Mot de passe |
 |---|---|---|
 | Admin (commissaire-priseur) | `admin@enchere.test` | `Admin123!` |
-| User (enchérisseur) | `alice@enchere.test` | `User123!` |
-| User (enchérisseur) | `bob@enchere.test` | `User123!` |
+| User (enchérisseur) | `chaimaa@enchere.test` | `User123!` |
+| User (enchérisseur) | `farid@enchere.test` | `User123!` |
 
 Les fixtures contiennent aussi :
 
 - 4 lots : 2 en vente pendant 10 et 15 minutes, 1 prévu dans une heure, 1 terminé
-- des offres, des messages de chat, 2 actualités et 2 notifications pour Alice
+- des offres, des messages de chat, 2 actualités et 2 notifications pour Chaimaa
 
 ## Variables du `.env`
 
@@ -76,6 +76,9 @@ Les fixtures contiennent aussi :
 | `POSTGRES_DB` | Nom de la base | `enchere_live` |
 | `DB_PORT` | Port de la base sur votre machine, pour Prisma en développement | `5433` |
 | `DATABASE_URL` | Adresse de la base pour Prisma en développement, hors Docker | `postgresql://enchere:enchere@localhost:5433/enchere_live` |
+
+| `JWT_SECRET` | Clé qui signe le jeton de connexion. Mettre une longue valeur aléatoire en production | `secret-de-developpement-a-changer` |
+| `COOKIE_SECURE` | `true` pour n'envoyer le cookie de connexion qu'en HTTPS, sur le site déployé | `false` |
 
 Dans Docker, le back n'utilise pas `DATABASE_URL` du `.env` : `docker-compose.yml` construit l'adresse à partir des variables `POSTGRES_*`.
 

@@ -1,1 +1,66 @@
 @import "tailwindcss";
+@import "@fontsource/anton";
+@import "@fontsource-variable/lexend";
+
+@theme {
+  --font-sans: "Lexend Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Anton", "Impact", ui-sans-serif, sans-serif;
+  --color-ink: #1f1d1b;
+  --color-muted: #5f5a54;
+  --color-surface: #f2efea;
+  --color-line: #1f1d1b;
+  --color-yellow: #ede05a;
+  --color-orange: #e8622d;
+  --color-sky: #a9d3f2;
+  --color-violet: #6a5ae0;
+  --color-pink: #e68cdf;
+  --color-danger: #e8622d;
+}
+
+@layer base {
+  body {
+    @apply bg-surface font-sans text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-normal uppercase leading-[0.92] tracking-normal;
+  }
+}
+
+@utility card {
+  @apply rounded-3xl border-2 border-ink bg-white p-6 shadow-[5px_5px_0_var(--color-ink)];
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink px-5 py-2.5 text-sm font-semibold uppercase shadow-[3px_3px_0_var(--color-ink)] transition hover:-translate-y-0.5 hover:shadow-[4px_5px_0_var(--color-ink)] active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility btn-primary {
+  @apply btn bg-yellow text-ink;
+}
+
+@utility btn-dark {
+  @apply btn bg-ink text-white;
+}
+
+@utility btn-ghost {
+  @apply btn bg-white text-ink;
+}
+
+@utility label {
+  @apply mb-1.5 block text-sm font-semibold text-ink;
+}
+
+@utility input {
+  @apply w-full rounded-2xl border-2 border-ink bg-white px-4 py-3 text-sm outline-none transition placeholder:text-muted focus:shadow-[3px_3px_0_var(--color-ink)];
+}
+
+@utility badge {
+  @apply inline-flex items-center gap-1.5 rounded-full border-2 border-ink px-3 py-0.5 text-xs font-semibold uppercase;
+}
+
+@utility sticker {
+  @apply inline-block -rotate-3 bg-sky px-3 py-1 text-sm font-medium uppercase tracking-wide;
+}
