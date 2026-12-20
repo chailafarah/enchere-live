@@ -1,8 +1,11 @@
+import cookieParser from "cookie-parser";
 import express from "express";
 import { prisma } from "./db.js";
+import { authRouter } from "./routes/auth.js";
 
 const app = express();
 app.use(express.json());
+app.use(cookieParser());
 
 app.get("/api/health", async (_req, res) => {
   try {
@@ -12,6 +15,8 @@ app.get("/api/health", async (_req, res) => {
     res.status(503).json({ ok: false, db: false });
   }
 });
+
+app.use("/api/auth", authRouter);
 
 const PORT = Number(process.env.PORT) || 3000;
 

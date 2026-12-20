@@ -12,11 +12,11 @@ async function main() {
   const admin = await prisma.user.create({
     data: { email: "admin@enchere.test", username: "Commissaire", passwordHash: adminHash, role: "ADMIN" },
   });
-  const alice = await prisma.user.create({
-    data: { email: "alice@enchere.test", username: "Alice", passwordHash: userHash },
+  const chaimaa = await prisma.user.create({
+    data: { email: "chaimaa@enchere.test", username: "Chaimaa", passwordHash: userHash },
   });
-  const bob = await prisma.user.create({
-    data: { email: "bob@enchere.test", username: "Bob", passwordHash: userHash },
+  const farid = await prisma.user.create({
+    data: { email: "farid@enchere.test", username: "Farid", passwordHash: userHash },
   });
 
   const montre = await prisma.lot.create({
@@ -67,23 +67,23 @@ async function main() {
       status: "CLOSED",
       startsAt: minutes(-30),
       endsAt: minutes(-25),
-      winnerId: alice.id,
+      winnerId: chaimaa.id,
     },
   });
 
   await prisma.bid.createMany({
     data: [
-      { lotId: montre.id, userId: alice.id, amount: 110 },
-      { lotId: montre.id, userId: bob.id, amount: 130 },
-      { lotId: vase.id, userId: bob.id, amount: 70 },
-      { lotId: vase.id, userId: alice.id, amount: 90 },
+      { lotId: montre.id, userId: chaimaa.id, amount: 110 },
+      { lotId: montre.id, userId: farid.id, amount: 130 },
+      { lotId: vase.id, userId: farid.id, amount: 70 },
+      { lotId: vase.id, userId: chaimaa.id, amount: 90 },
     ],
   });
 
   await prisma.message.createMany({
     data: [
-      { lotId: montre.id, userId: alice.id, text: "Bonjour, la montre fonctionne toujours ?" },
-      { lotId: montre.id, userId: bob.id, text: "Oui, c'est indiqué dans la description." },
+      { lotId: montre.id, userId: chaimaa.id, text: "Bonjour, la montre fonctionne toujours ?" },
+      { lotId: montre.id, userId: farid.id, text: "Oui, c'est indiqué dans la description." },
     ],
   });
 
@@ -96,8 +96,8 @@ async function main() {
 
   await prisma.notification.createMany({
     data: [
-      { userId: alice.id, text: "Vous avez remporté le lot « Vase en céramique »." },
-      { userId: alice.id, text: "Vous avez été surenchéri sur « Montre de gousset en argent »." },
+      { userId: chaimaa.id, text: "Vous avez remporté le lot « Vase en céramique »." },
+      { userId: chaimaa.id, text: "Vous avez été surenchéri sur « Montre de gousset en argent »." },
     ],
   });
 
