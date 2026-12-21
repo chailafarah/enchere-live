@@ -1,0 +1,23 @@
+import { parseCookie } from "cookie";
+import type { Server as HttpServer } from "node:http";
+import { Server } from "socket.io";
+import { COOKIE_NAME, readToken } from "../auth.js";
+import { registerRoomHandlers } from "./room.js";
+
+export function createSocketServer(httpServer: HttpServer) {
+  const io = new Server(httpServer, { transports: ["websocket"] });
+
+  io.use((socket, next) => {
+    const cookies = parseCookie(socket.handshake.headers.cookie ?? "");
+    const user = readToken(cookies[COOKIE_NAME]);
+    if (!user) return next(new Error("Vous devez être connecté"));
+    socket.data.user = user;
+    next();
+  });
+
+  io.on("connection", (socket) => {
+    registerRoomHandlers(io, socket);
+  });
+
+  return io;
+}

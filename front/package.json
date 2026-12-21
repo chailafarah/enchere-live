@@ -9,6 +9,7 @@
   "dependencies": {
     "@fontsource-variable/lexend": "^5.3.1",
     "@fontsource/anton": "^5.3.1",
+    "socket.io-client": "^4.8.4",
     "vue": "^3.5.46",
     "vue-router": "^5.6.0"
   },
