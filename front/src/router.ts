@@ -3,6 +3,7 @@ import { loadUser } from "./auth";
 import AdminView from "./views/AdminView.vue";
 import HomeView from "./views/HomeView.vue";
 import LoginView from "./views/LoginView.vue";
+import RoomView from "./views/RoomView.vue";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -16,6 +17,7 @@ export const router = createRouter({
   routes: [
     { path: "/", component: HomeView },
     { path: "/connexion", component: LoginView, meta: { public: true } },
+    { path: "/lots/:id", component: RoomView },
     { path: "/admin", component: AdminView, meta: { admin: true } },
   ],
 });

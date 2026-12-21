@@ -1,7 +1,9 @@
 import cookieParser from "cookie-parser";
 import express from "express";
+import { createServer } from "node:http";
 import { prisma } from "./db.js";
 import { authRouter } from "./routes/auth.js";
+import { createSocketServer } from "./sockets/index.js";
 
 const app = express();
 app.use(express.json());
@@ -20,6 +22,9 @@ app.use("/api/auth", authRouter);
 
 const PORT = Number(process.env.PORT) || 3000;
 
-app.listen(PORT, () => {
+const httpServer = createServer(app);
+createSocketServer(httpServer);
+
+httpServer.listen(PORT, () => {
   console.log(`Serveur lancé sur le port ${PORT}`);
 });
