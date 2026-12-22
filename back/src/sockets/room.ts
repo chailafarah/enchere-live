@@ -2,14 +2,14 @@ import type { Server, Socket } from "socket.io";
 import type { SessionUser } from "../auth.js";
 import { prisma } from "../db.js";
 
-type Ack = (response: { ok: true; [key: string]: unknown } | { ok: false; error: string }) => void;
+export type Ack = (response: { ok: true; [key: string]: unknown } | { ok: false; error: string }) => void;
 
 const MAX_MESSAGE_LENGTH = 500;
 const HISTORY_SIZE = 50;
 
-const roomName = (lotId: number) => `lot:${lotId}`;
+export const roomName = (lotId: number) => `lot:${lotId}`;
 
-function safe<A extends unknown[]>(handler: (...args: A) => Promise<void>) {
+export function safe<A extends unknown[]>(handler: (...args: A) => Promise<void>) {
   return async (...args: A) => {
     try {
       await handler(...args);
@@ -35,7 +35,7 @@ async function presentUsers(io: Server, lotId: number) {
   return [...users.values()];
 }
 
-async function broadcastPresence(io: Server, lotId: number) {
+export async function broadcastPresence(io: Server, lotId: number) {
   io.to(roomName(lotId)).emit("room:presence", await presentUsers(io, lotId));
 }
 

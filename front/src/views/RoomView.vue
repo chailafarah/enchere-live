@@ -18,6 +18,7 @@ type PresentUser = { id: number; username: string; role: Role };
 
 const route = useRoute();
 const lotId = computed(() => Number(route.params.id));
+const isAdmin = computed(() => currentUser.value?.role === "ADMIN");
 
 const lot = ref<Lot | null>(null);
 const messages = ref<Message[]>([]);
@@ -27,6 +28,7 @@ const connected = ref(socket.connected);
 const draft = ref("");
 const sending = ref(false);
 const chatError = ref("");
+const banError = ref("");
 const chatBox = ref<HTMLElement | null>(null);
 
 async function scrollChatToBottom() {
@@ -76,6 +78,30 @@ function onPresence(users: PresentUser[]) {
   present.value = users;
 }
 
+function onMessageDeleted(messageId: number) {
+  messages.value = messages.value.filter((message) => message.id !== messageId);
+}
+
+function onBanned() {
+  lot.value = null;
+  error.value = "Vous avez été exclu de cette salle";
+}
+
+function banUser(user: PresentUser) {
+  if (!window.confirm(`Exclure ${user.username} de cette salle ?`)) return;
+  banError.value = "";
+  socket.emit("room:ban", user.id, (res: Ack) => {
+    if (!res.ok) banError.value = res.error;
+  });
+}
+
+function deleteMessage(message: Message) {
+  chatError.value = "";
+  socket.emit("chat:delete", message.id, (res: Ack) => {
+    if (!res.ok) chatError.value = res.error;
+  });
+}
+
 function sendMessage() {
   const text = draft.value.trim();
   if (!text || sending.value) return;
@@ -93,7 +119,9 @@ onMounted(() => {
   socket.on("disconnect", onDisconnect);
   socket.on("connect_error", onConnectError);
   socket.on("chat:message", onMessage);
+  socket.on("chat:deleted", onMessageDeleted);
   socket.on("room:presence", onPresence);
+  socket.on("room:banned", onBanned);
   if (socket.connected) joinRoom();
   else socket.connect();
 });
@@ -104,7 +132,9 @@ onUnmounted(() => {
   socket.off("disconnect", onDisconnect);
   socket.off("connect_error", onConnectError);
   socket.off("chat:message", onMessage);
+  socket.off("chat:deleted", onMessageDeleted);
   socket.off("room:presence", onPresence);
+  socket.off("room:banned", onBanned);
 });
 
 watch(lotId, () => {
@@ -150,8 +180,17 @@ watch(lotId, () => {
           <li v-for="user in present" :key="user.id" class="badge" :class="user.role === 'ADMIN' ? 'bg-pink' : 'bg-sky'">
             {{ user.username }}
             <span v-if="user.id === currentUser?.id" class="font-normal normal-case">(vous)</span>
+            <button
+              v-if="isAdmin && user.role !== 'ADMIN'"
+              class="cursor-pointer font-normal normal-case underline"
+              :aria-label="`Exclure ${user.username}`"
+              @click="banUser(user)"
+            >
+              Exclure
+            </button>
           </li>
         </ul>
+        <p v-if="banError" class="mt-3 text-sm font-semibold text-orange">{{ banError }}</p>
       </div>
     </section>
 
@@ -170,6 +209,9 @@ watch(lotId, () => {
             <strong class="text-ink">{{ message.user.username }}</strong>
             <span v-if="message.user.role === 'ADMIN'"> · commissaire-priseur</span>
             · {{ formatTime(message.createdAt) }}
+            <button v-if="isAdmin" class="ml-1 cursor-pointer underline" @click="deleteMessage(message)">
+              Supprimer
+            </button>
           </p>
           <p
             class="mt-1 max-w-[85%] rounded-2xl border-2 border-ink px-3 py-2 text-sm break-words"
