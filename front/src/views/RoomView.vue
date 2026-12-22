@@ -2,20 +2,10 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { currentUser } from "../auth";
+import { formatPrice, formatTime, statusColors, statusLabels, type Lot } from "../lots";
 import { socket, type Ack } from "../socket";
 
 type Role = "USER" | "ADMIN";
-
-type Lot = {
-  id: number;
-  title: string;
-  description: string;
-  currentPrice: number;
-  status: "SCHEDULED" | "OPEN" | "CLOSED";
-  startsAt: string;
-  endsAt: string | null;
-  winner: { username: string } | null;
-};
 
 type Message = {
   id: number;
@@ -38,15 +28,6 @@ const draft = ref("");
 const sending = ref(false);
 const chatError = ref("");
 const chatBox = ref<HTMLElement | null>(null);
-
-const statusLabel = computed(() => {
-  if (!lot.value) return "";
-  return { SCHEDULED: "À venir", OPEN: "En cours", CLOSED: "Terminé" }[lot.value.status];
-});
-
-const price = (value: number) => `${value.toLocaleString("fr-FR")} €`;
-const time = (date: string) =>
-  new Date(date).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 async function scrollChatToBottom() {
   await nextTick();
@@ -142,12 +123,7 @@ watch(lotId, () => {
     <section class="space-y-6">
       <div class="card">
         <div class="flex flex-wrap items-center gap-2">
-          <span
-            class="badge"
-            :class="{ 'bg-orange text-white': lot.status === 'OPEN', 'bg-sky': lot.status === 'SCHEDULED', 'bg-white': lot.status === 'CLOSED' }"
-          >
-            {{ statusLabel }}
-          </span>
+          <span class="badge" :class="statusColors[lot.status]">{{ statusLabels[lot.status] }}</span>
           <span v-if="!connected" class="badge bg-yellow">Reconnexion…</span>
         </div>
         <h1 class="mt-4 text-5xl sm:text-6xl">{{ lot.title }}</h1>
@@ -158,13 +134,13 @@ watch(lotId, () => {
             <p class="text-sm font-semibold uppercase text-muted">
               {{ lot.status === "CLOSED" ? "Prix final" : "Prix actuel" }}
             </p>
-            <p class="font-display text-5xl">{{ price(lot.currentPrice) }}</p>
+            <p class="font-display text-5xl">{{ formatPrice(lot.currentPrice) }}</p>
           </div>
           <p v-if="lot.status === 'CLOSED'" class="text-sm">
             Remporté par <strong>{{ lot.winner?.username ?? "personne" }}</strong>
           </p>
-          <p v-else-if="lot.status === 'SCHEDULED'" class="text-sm">Ouverture à {{ time(lot.startsAt) }}</p>
-          <p v-else-if="lot.endsAt" class="text-sm">Fin prévue à {{ time(lot.endsAt) }}</p>
+          <p v-else-if="lot.status === 'SCHEDULED'" class="text-sm">Ouverture à {{ formatTime(lot.startsAt) }}</p>
+          <p v-else-if="lot.endsAt" class="text-sm">Fin prévue à {{ formatTime(lot.endsAt) }}</p>
         </div>
       </div>
 
@@ -193,7 +169,7 @@ watch(lotId, () => {
           <p class="text-xs text-muted">
             <strong class="text-ink">{{ message.user.username }}</strong>
             <span v-if="message.user.role === 'ADMIN'"> · commissaire-priseur</span>
-            · {{ time(message.createdAt) }}
+            · {{ formatTime(message.createdAt) }}
           </p>
           <p
             class="mt-1 max-w-[85%] rounded-2xl border-2 border-ink px-3 py-2 text-sm break-words"
