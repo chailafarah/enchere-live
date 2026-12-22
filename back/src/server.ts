@@ -3,6 +3,7 @@ import express from "express";
 import { createServer } from "node:http";
 import { prisma } from "./db.js";
 import { authRouter } from "./routes/auth.js";
+import { lotsRouter } from "./routes/lots.js";
 import { createSocketServer } from "./sockets/index.js";
 
 const app = express();
@@ -19,6 +20,7 @@ app.get("/api/health", async (_req, res) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api/lots", lotsRouter);
 
 const PORT = Number(process.env.PORT) || 3000;
 
