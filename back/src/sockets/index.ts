@@ -2,6 +2,7 @@ import { parseCookie } from "cookie";
 import type { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
 import { COOKIE_NAME, readToken } from "../auth.js";
+import { registerModerationHandlers } from "./moderation.js";
 import { registerRoomHandlers } from "./room.js";
 
 export function createSocketServer(httpServer: HttpServer) {
@@ -17,6 +18,7 @@ export function createSocketServer(httpServer: HttpServer) {
 
   io.on("connection", (socket) => {
     registerRoomHandlers(io, socket);
+    registerModerationHandlers(io, socket);
   });
 
   return io;
