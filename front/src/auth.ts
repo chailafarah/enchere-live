@@ -1,5 +1,6 @@
 import { ref } from "vue";
 import { socket } from "./socket";
+import { closeStream } from "./stream";
 
 export type User = {
   id: number;
@@ -39,5 +40,6 @@ export async function login(email: string, password: string): Promise<User> {
 export async function logout(): Promise<void> {
   await fetch("/api/auth/logout", { method: "POST" });
   socket.disconnect();
+  closeStream();
   currentUser.value = null;
 }
