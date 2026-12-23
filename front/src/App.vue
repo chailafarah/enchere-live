@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import { currentUser, logout } from "./auth";
 import AppLogo from "./components/AppLogo.vue";
+import NotificationBell from "./components/NotificationBell.vue";
+import { closeStream, openStream } from "./stream";
 
 const router = useRouter();
 const isAdmin = computed(() => currentUser.value?.role === "ADMIN");
 const initial = computed(() => currentUser.value?.username.charAt(0).toUpperCase() ?? "");
+
+watch(
+  () => currentUser.value?.id,
+  (id) => (id ? openStream() : closeStream()),
+  { immediate: true },
+);
 
 async function onLogout() {
   await logout();
@@ -35,6 +43,7 @@ async function onLogout() {
         </nav>
 
         <div class="flex items-center gap-3">
+          <NotificationBell />
           <div class="flex items-center gap-2.5">
             <span
               class="flex size-10 items-center justify-center rounded-full border-2 border-ink text-sm font-bold"

@@ -1,11 +1,17 @@
 import type { Server, Socket } from "socket.io";
+import { prisma } from "../db.js";
 import { closeDueLots, getLotState, openDueLots, placeBid } from "../services/lots.js";
+import { notify } from "../services/notifications.js";
 import { roomName, safe, type Ack } from "./room.js";
 
 const MAX_AMOUNT = 1_000_000;
 
+const euros = (amount: number) => `${amount.toLocaleString("fr-FR")} €`;
+
 async function broadcastLot(io: Server, lotId: number) {
-  io.to(roomName(lotId)).emit("lot:updated", await getLotState(lotId));
+  const lot = await getLotState(lotId);
+  io.to(roomName(lotId)).emit("lot:updated", lot);
+  return lot;
 }
 
 export function registerBidHandlers(io: Server, socket: Socket) {
@@ -35,14 +41,25 @@ export function registerBidHandlers(io: Server, socket: Socket) {
     }
 
     ack({ ok: true });
-    await broadcastLot(io, lotId);
+    const lot = await broadcastLot(io, lotId);
+
+    const previousLeader = lot?.bids[1]?.user;
+    if (lot && previousLeader && previousLeader.id !== user.id) {
+      await notify(previousLeader.id, `Vous avez été surenchéri sur « ${lot.title} » : ${euros(amount)}`);
+    }
   }));
 }
 
 export function startAuctionClock(io: Server) {
   const tick = safe(async () => {
-    const changed = [...(await openDueLots()), ...(await closeDueLots())];
-    for (const lotId of changed) await broadcastLot(io, lotId);
+    const opened = await openDueLots();
+    const closed = await closeDueLots();
+    for (const lotId of [...opened, ...closed]) await broadcastLot(io, lotId);
+
+    const won = await prisma.lot.findMany({ where: { id: { in: closed }, winnerId: { not: null } } });
+    for (const lot of won) {
+      await notify(lot.winnerId!, `Vous avez remporté le lot « ${lot.title} » pour ${euros(lot.currentPrice)}`);
+    }
   });
 
   const run = async () => {
