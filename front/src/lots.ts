@@ -13,6 +13,15 @@ export type Lot = {
 
 export type LotSummary = Lot & { bidCount: number };
 
+export type Bid = {
+  id: number;
+  amount: number;
+  createdAt: string;
+  user: { id: number; username: string };
+};
+
+export type RoomLot = Lot & { bids: Bid[]; serverTime: string };
+
 export const statusLabels: Record<LotStatus, string> = {
   SCHEDULED: "À venir",
   OPEN: "En cours",

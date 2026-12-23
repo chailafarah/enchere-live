@@ -2,7 +2,9 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { currentUser } from "../auth";
-import { formatPrice, formatTime, statusColors, statusLabels, type Lot } from "../lots";
+import BidPanel from "../components/BidPanel.vue";
+import LotCountdown from "../components/LotCountdown.vue";
+import { formatPrice, formatTime, statusColors, statusLabels, type RoomLot } from "../lots";
 import { socket, type Ack } from "../socket";
 
 type Role = "USER" | "ADMIN";
@@ -20,7 +22,8 @@ const route = useRoute();
 const lotId = computed(() => Number(route.params.id));
 const isAdmin = computed(() => currentUser.value?.role === "ADMIN");
 
-const lot = ref<Lot | null>(null);
+const lot = ref<RoomLot | null>(null);
+const clockOffset = ref(0);
 const messages = ref<Message[]>([]);
 const present = ref<PresentUser[]>([]);
 const error = ref("");
@@ -36,18 +39,23 @@ async function scrollChatToBottom() {
   chatBox.value?.scrollTo({ top: chatBox.value.scrollHeight });
 }
 
+function onLotUpdated(updated: RoomLot) {
+  lot.value = updated;
+  clockOffset.value = new Date(updated.serverTime).getTime() - Date.now();
+}
+
 function joinRoom() {
   socket.emit(
     "room:join",
     lotId.value,
-    (res: Ack<{ lot: Lot; messages: Message[]; present: PresentUser[] }>) => {
+    (res: Ack<{ lot: RoomLot; messages: Message[]; present: PresentUser[] }>) => {
       if (!res.ok) {
         error.value = res.error;
         lot.value = null;
         return;
       }
       error.value = "";
-      lot.value = res.lot;
+      onLotUpdated(res.lot);
       messages.value = res.messages;
       present.value = res.present;
       scrollChatToBottom();
@@ -118,6 +126,7 @@ onMounted(() => {
   socket.on("connect", onConnect);
   socket.on("disconnect", onDisconnect);
   socket.on("connect_error", onConnectError);
+  socket.on("lot:updated", onLotUpdated);
   socket.on("chat:message", onMessage);
   socket.on("chat:deleted", onMessageDeleted);
   socket.on("room:presence", onPresence);
@@ -131,6 +140,7 @@ onUnmounted(() => {
   socket.off("connect", onConnect);
   socket.off("disconnect", onDisconnect);
   socket.off("connect_error", onConnectError);
+  socket.off("lot:updated", onLotUpdated);
   socket.off("chat:message", onMessage);
   socket.off("chat:deleted", onMessageDeleted);
   socket.off("room:presence", onPresence);
@@ -169,10 +179,16 @@ watch(lotId, () => {
           <p v-if="lot.status === 'CLOSED'" class="text-sm">
             Remporté par <strong>{{ lot.winner?.username ?? "personne" }}</strong>
           </p>
-          <p v-else-if="lot.status === 'SCHEDULED'" class="text-sm">Ouverture à {{ formatTime(lot.startsAt) }}</p>
-          <p v-else-if="lot.endsAt" class="text-sm">Fin prévue à {{ formatTime(lot.endsAt) }}</p>
+          <div v-else class="text-right">
+            <p class="text-sm font-semibold uppercase text-muted">
+              {{ lot.status === "OPEN" ? "Temps restant" : "Ouverture dans" }}
+            </p>
+            <LotCountdown :target="lot.endsAt ?? lot.startsAt" :clock-offset="clockOffset" />
+          </div>
         </div>
       </div>
+
+      <BidPanel :lot="lot" :connected="connected" />
 
       <div class="card">
         <h2 class="text-2xl">Dans la salle ({{ present.length }})</h2>
