@@ -1,6 +1,7 @@
 import type { Server, Socket } from "socket.io";
 import type { SessionUser } from "../auth.js";
 import { prisma } from "../db.js";
+import { getLotState } from "../services/lots.js";
 
 export type Ack = (response: { ok: true; [key: string]: unknown } | { ok: false; error: string }) => void;
 
@@ -52,12 +53,7 @@ export function registerRoomHandlers(io: Server, socket: Socket) {
 
   socket.on("room:join", safe(async (lotId: unknown, ack: Ack) => {
     const id = Number(lotId);
-    const lot = Number.isInteger(id)
-      ? await prisma.lot.findUnique({
-          where: { id },
-          include: { winner: { select: { username: true } } },
-        })
-      : null;
+    const lot = Number.isInteger(id) ? await getLotState(id) : null;
 
     if (!lot) return ack({ ok: false, error: "Ce lot n'existe pas" });
 
