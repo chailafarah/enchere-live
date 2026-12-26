@@ -1,16 +1,15 @@
 import type { Server, Socket } from "socket.io";
 import { prisma } from "../db.js";
-import { closeDueLots, getLotState, openDueLots, placeBid } from "../services/lots.js";
+import { MAX_AMOUNT, broadcastLotSummary, closeDueLots, getLotState, openDueLots, placeBid } from "../services/lots.js";
 import { notify } from "../services/notifications.js";
 import { roomName, safe, type Ack } from "./room.js";
-
-const MAX_AMOUNT = 1_000_000;
 
 const euros = (amount: number) => `${amount.toLocaleString("fr-FR")} €`;
 
 async function broadcastLot(io: Server, lotId: number) {
   const lot = await getLotState(lotId);
   io.to(roomName(lotId)).emit("lot:updated", lot);
+  await broadcastLotSummary(lotId);
   return lot;
 }
 
