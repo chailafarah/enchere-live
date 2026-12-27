@@ -8,7 +8,11 @@ import { registerModerationHandlers } from "./moderation.js";
 import { registerRoomHandlers } from "./room.js";
 
 export function createSocketServer(httpServer: HttpServer) {
-  const io = new Server(httpServer, { transports: ["websocket"] });
+  const io = new Server(httpServer, {
+    transports: ["websocket"],
+    pingInterval: 10_000,
+    pingTimeout: 5_000,
+  });
 
   io.use((socket, next) => {
     const cookies = parseCookie(socket.handshake.headers.cookie ?? "");

@@ -8,6 +8,7 @@ export type Ack = (response: { ok: true; [key: string]: unknown } | { ok: false;
 
 const MAX_MESSAGE_LENGTH = 500;
 const HISTORY_SIZE = 50;
+const MAX_MISSED = 500;
 
 export const roomName = (lotId: number) => `lot:${lotId}`;
 
@@ -42,18 +43,31 @@ export async function broadcastPresence(io: Server, lotId: number) {
   refreshDashboard();
 }
 
+async function typingUsers(io: Server, lotId: number) {
+  const sockets = await io.in(roomName(lotId)).fetchSockets();
+  return sockets.filter((s) => s.data.typing).map((s) => ({ id: s.data.user.id, username: s.data.user.username }));
+}
+
+export function setTyping(socket: Socket, typing: boolean) {
+  const { lotId, user } = socket.data;
+  if (lotId === undefined || Boolean(socket.data.typing) === typing) return;
+  socket.data.typing = typing;
+  socket.to(roomName(lotId)).emit("chat:typing", { user: { id: user.id, username: user.username }, typing });
+}
+
 export function registerRoomHandlers(io: Server, socket: Socket) {
   const user: SessionUser = socket.data.user;
 
   async function leaveCurrentRoom() {
     const lotId: number | undefined = socket.data.lotId;
     if (lotId === undefined) return;
+    setTyping(socket, false);
     socket.data.lotId = undefined;
     await socket.leave(roomName(lotId));
     await broadcastPresence(io, lotId);
   }
 
-  socket.on("room:join", safe(async (lotId: unknown, ack: Ack) => {
+  socket.on("room:join", safe(async (lotId: unknown, lastMessageId: unknown, ack: Ack) => {
     const id = Number(lotId);
     const lot = Number.isInteger(id) ? await getLotState(id) : null;
 
@@ -68,19 +82,32 @@ export function registerRoomHandlers(io: Server, socket: Socket) {
       socket.data.lotId = id;
     }
 
+    // Après une coupure, on renvoie tous les messages manqués, même au-delà de l'historique habituel
+    const missed = Number.isInteger(lastMessageId)
+      ? await prisma.message.count({ where: { lotId: id, id: { gt: lastMessageId as number } } })
+      : 0;
+
     const messages = await prisma.message.findMany({
       where: { lotId: id },
       orderBy: { id: "desc" },
-      take: HISTORY_SIZE,
+      take: Math.max(HISTORY_SIZE, Math.min(missed, MAX_MISSED)),
       select: messageSelect,
     });
 
-    ack({ ok: true, lot, messages: messages.reverse(), present: await presentUsers(io, id) });
+    ack({
+      ok: true,
+      lot,
+      messages: messages.reverse(),
+      present: await presentUsers(io, id),
+      typing: await typingUsers(io, id),
+    });
     socket.to(roomName(id)).emit("room:presence", await presentUsers(io, id));
     refreshDashboard();
   }));
 
   socket.on("room:leave", safe(leaveCurrentRoom));
+
+  socket.on("chat:typing", (typing: unknown) => setTyping(socket, typing === true));
 
   socket.on("chat:send", safe(async (text: unknown, ack: Ack) => {
     const lotId: number | undefined = socket.data.lotId;
@@ -97,12 +124,14 @@ export function registerRoomHandlers(io: Server, socket: Socket) {
       select: messageSelect,
     });
 
+    setTyping(socket, false);
     io.to(roomName(lotId)).emit("chat:message", message);
     refreshDashboard();
     ack({ ok: true });
   }));
 
   socket.on("disconnect", () => {
+    setTyping(socket, false);
     const lotId: number | undefined = socket.data.lotId;
     if (lotId !== undefined) safe(broadcastPresence)(io, lotId);
   });
