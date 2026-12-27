@@ -1,7 +1,27 @@
 import { prisma } from "../db.js";
+import { sendToAll } from "../sse/stream.js";
+
+export const MAX_AMOUNT = 1_000_000;
 
 const EXTENSION_MS = 30_000;
 const LAST_BIDS = 5;
+
+export async function listLots(lotId?: number) {
+  const lots = await prisma.lot.findMany({
+    where: { id: lotId },
+    orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+    include: {
+      winner: { select: { username: true } },
+      _count: { select: { bids: true } },
+    },
+  });
+  return lots.map(({ _count, ...lot }) => ({ ...lot, bidCount: _count.bids }));
+}
+
+export async function broadcastLotSummary(lotId: number) {
+  const [lot] = await listLots(lotId);
+  if (lot) sendToAll("lot", lot);
+}
 
 export async function getLotState(lotId: number) {
   const lot = await prisma.lot.findUnique({

@@ -1,13 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted } from "vue";
 import { currentUser } from "../auth";
 import LotCard from "../components/LotCard.vue";
 import NewsFeed from "../components/NewsFeed.vue";
-import { fetchLots, type LotStatus, type LotSummary } from "../lots";
-
-const lots = ref<LotSummary[]>([]);
-const loading = ref(true);
-const error = ref("");
+import { loadLots, lots, lotsStatus, type LotStatus } from "../lots";
 
 const groups: { status: LotStatus; title: string }[] = [
   { status: "OPEN", title: "En cours" },
@@ -21,15 +17,7 @@ const sections = computed(() =>
     .filter((group) => group.lots.length > 0),
 );
 
-onMounted(async () => {
-  try {
-    lots.value = await fetchLots();
-  } catch {
-    error.value = "Impossible de charger les lots";
-  } finally {
-    loading.value = false;
-  }
-});
+onMounted(loadLots);
 </script>
 
 <template>
@@ -43,8 +31,8 @@ onMounted(async () => {
 
   <div class="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_340px]">
     <div>
-      <p v-if="loading" class="text-center text-muted">Chargement des lots…</p>
-      <p v-else-if="error" class="card text-center font-semibold">{{ error }}</p>
+      <p v-if="lotsStatus === 'loading'" class="text-center text-muted">Chargement des lots…</p>
+      <p v-else-if="lotsStatus === 'error'" class="card text-center font-semibold">Impossible de charger les lots</p>
       <p v-else-if="!lots.length" class="card text-center">Aucun lot pour le moment.</p>
 
       <section v-for="section in sections" :key="section.status" class="mb-10">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LotForm from "../components/LotForm.vue";
 import NewsFeed from "../components/NewsFeed.vue";
 import NewsForm from "../components/NewsForm.vue";
 </script>
@@ -10,7 +11,10 @@ import NewsForm from "../components/NewsForm.vue";
   </section>
 
   <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
-    <NewsForm />
-    <NewsFeed />
+    <LotForm />
+    <div class="space-y-6">
+      <NewsForm />
+      <NewsFeed />
+    </div>
   </div>
 </template>
