@@ -1,5 +1,6 @@
 import { prisma } from "../db.js";
 import { sendToAll } from "../sse/stream.js";
+import { refreshDashboard } from "./dashboard.js";
 
 export const MAX_AMOUNT = 1_000_000;
 
@@ -21,6 +22,7 @@ export async function listLots(lotId?: number) {
 export async function broadcastLotSummary(lotId: number) {
   const [lot] = await listLots(lotId);
   if (lot) sendToAll("lot", lot);
+  refreshDashboard();
 }
 
 export async function getLotState(lotId: number) {

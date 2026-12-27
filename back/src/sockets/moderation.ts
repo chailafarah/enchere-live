@@ -1,5 +1,6 @@
 import type { Server, Socket } from "socket.io";
 import { prisma } from "../db.js";
+import { refreshDashboard } from "../services/dashboard.js";
 import { broadcastPresence, roomName, safe, type Ack } from "./room.js";
 
 export function registerModerationHandlers(io: Server, socket: Socket) {
@@ -42,6 +43,7 @@ export function registerModerationHandlers(io: Server, socket: Socket) {
     if (count === 0) return ack({ ok: false, error: "Ce message n'existe pas" });
 
     io.to(roomName(lotId)).emit("chat:deleted", messageId);
+    refreshDashboard();
     ack({ ok: true });
   }));
 }

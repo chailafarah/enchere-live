@@ -1,6 +1,7 @@
 import type { Server, Socket } from "socket.io";
 import type { SessionUser } from "../auth.js";
 import { prisma } from "../db.js";
+import { refreshDashboard } from "../services/dashboard.js";
 import { getLotState } from "../services/lots.js";
 
 export type Ack = (response: { ok: true; [key: string]: unknown } | { ok: false; error: string }) => void;
@@ -38,6 +39,7 @@ async function presentUsers(io: Server, lotId: number) {
 
 export async function broadcastPresence(io: Server, lotId: number) {
   io.to(roomName(lotId)).emit("room:presence", await presentUsers(io, lotId));
+  refreshDashboard();
 }
 
 export function registerRoomHandlers(io: Server, socket: Socket) {
@@ -75,6 +77,7 @@ export function registerRoomHandlers(io: Server, socket: Socket) {
 
     ack({ ok: true, lot, messages: messages.reverse(), present: await presentUsers(io, id) });
     socket.to(roomName(id)).emit("room:presence", await presentUsers(io, id));
+    refreshDashboard();
   }));
 
   socket.on("room:leave", safe(leaveCurrentRoom));
@@ -95,6 +98,7 @@ export function registerRoomHandlers(io: Server, socket: Socket) {
     });
 
     io.to(roomName(lotId)).emit("chat:message", message);
+    refreshDashboard();
     ack({ ok: true });
   }));
 
