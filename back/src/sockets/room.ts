@@ -6,8 +6,9 @@ import { getLotState } from "../services/lots.js";
 
 export type Ack = (response: { ok: true; [key: string]: unknown } | { ok: false; error: string }) => void;
 
-const MAX_MESSAGE_LENGTH = 500;
-const HISTORY_SIZE = 50;
+export const MAX_MESSAGE_LENGTH = 500;
+const MAX_IMAGE_BYTES = 1_000_000;
+export const HISTORY_SIZE = 50;
 const MAX_MISSED = 500;
 
 export const roomName = (lotId: number) => `lot:${lotId}`;
@@ -27,11 +28,15 @@ export function safe<A extends unknown[]>(handler: (...args: A) => Promise<void>
 const messageSelect = {
   id: true,
   text: true,
+  image: true,
   createdAt: true,
   user: { select: { id: true, username: true, role: true } },
 } as const;
 
-async function presentUsers(io: Server, lotId: number) {
+// Le front convertit toutes les images en JPEG avant l'envoi
+const isJpeg = (data: Buffer) => data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
+
+export async function presentUsers(io: Server, lotId: number) {
   const sockets = await io.in(roomName(lotId)).fetchSockets();
   const users = new Map<number, SessionUser>();
   for (const s of sockets) users.set(s.data.user.id, s.data.user);
@@ -109,18 +114,23 @@ export function registerRoomHandlers(io: Server, socket: Socket) {
 
   socket.on("chat:typing", (typing: unknown) => setTyping(socket, typing === true));
 
-  socket.on("chat:send", safe(async (text: unknown, ack: Ack) => {
+  socket.on("chat:send", safe(async (text: unknown, image: unknown, ack: Ack) => {
     const lotId: number | undefined = socket.data.lotId;
     if (lotId === undefined) return ack({ ok: false, error: "Rejoignez d'abord une salle" });
 
     const clean = typeof text === "string" ? text.trim() : "";
-    if (!clean) return ack({ ok: false, error: "Le message est vide" });
+    if (!clean && !image) return ack({ ok: false, error: "Le message est vide" });
     if (clean.length > MAX_MESSAGE_LENGTH) {
       return ack({ ok: false, error: `${MAX_MESSAGE_LENGTH} caractères maximum` });
     }
 
+    if (image) {
+      if (!Buffer.isBuffer(image) || !isJpeg(image)) return ack({ ok: false, error: "Cette image n'est pas valide" });
+      if (image.length > MAX_IMAGE_BYTES) return ack({ ok: false, error: "Cette image est trop lourde" });
+    }
+
     const message = await prisma.message.create({
-      data: { text: clean, lotId, userId: user.id },
+      data: { text: clean, image: image ? new Uint8Array(image as Buffer) : null, lotId, userId: user.id },
       select: messageSelect,
     });
 

@@ -5,11 +5,13 @@ import { COOKIE_NAME, readToken } from "../auth.js";
 import { startDashboard } from "../services/dashboard.js";
 import { registerBidHandlers, startAuctionClock } from "./bids.js";
 import { registerModerationHandlers } from "./moderation.js";
+import { registerPrivateHandlers } from "./private.js";
 import { registerRoomHandlers } from "./room.js";
 
 export function createSocketServer(httpServer: HttpServer) {
   const io = new Server(httpServer, {
     transports: ["websocket"],
+    maxHttpBufferSize: 2_000_000,
     pingInterval: 10_000,
     pingTimeout: 5_000,
   });
@@ -26,6 +28,7 @@ export function createSocketServer(httpServer: HttpServer) {
     registerRoomHandlers(io, socket);
     registerModerationHandlers(io, socket);
     registerBidHandlers(io, socket);
+    registerPrivateHandlers(io, socket);
   });
 
   startAuctionClock(io);
