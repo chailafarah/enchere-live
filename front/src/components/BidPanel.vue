@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { currentUser } from "../auth";
 import { formatPrice, formatTime, type RoomLot } from "../lots";
 import { socket, type Ack } from "../socket";
@@ -13,6 +13,11 @@ const error = ref("");
 const isAdmin = computed(() => currentUser.value?.role === "ADMIN");
 const isLeading = computed(() => props.lot.bids[0]?.user.id === currentUser.value?.id);
 const minimum = computed(() => props.lot.currentPrice + 1);
+
+watch(
+  () => props.connected,
+  () => (sending.value = false),
+);
 
 function placeBid() {
   if (amount.value === "" || sending.value) return;

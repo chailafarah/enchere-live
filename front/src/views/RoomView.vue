@@ -16,6 +16,10 @@ type Message = {
   user: { id: number; username: string; role: Role };
 };
 
+type TypingUser = { id: number; username: string };
+
+const TYPING_STOP_MS = 2000;
+
 type PresentUser = { id: number; username: string; role: Role };
 
 const route = useRoute();
@@ -32,6 +36,21 @@ const draft = ref("");
 const sending = ref(false);
 const chatError = ref("");
 const banError = ref("");
+const typingUsers = ref<TypingUser[]>([]);
+const missedCount = ref(0);
+const firstMissedId = ref<number | null>(null);
+let joined = false;
+let isTyping = false;
+let typingTimer: ReturnType<typeof setTimeout> | undefined;
+
+const typingText = computed(() => {
+  const names = typingUsers.value.map((user) => user.username);
+  if (names.length === 0) return "";
+  if (names.length === 1) return `${names[0]} est en train d'écrire…`;
+  if (names.length === 2) return `${names[0]} et ${names[1]} sont en train d'écrire…`;
+  return "Plusieurs personnes sont en train d'écrire…";
+});
+
 const chatBox = ref<HTMLElement | null>(null);
 
 async function scrollChatToBottom() {
@@ -44,20 +63,45 @@ function onLotUpdated(updated: RoomLot) {
   clockOffset.value = new Date(updated.serverTime).getTime() - Date.now();
 }
 
+function setTyping(typing: boolean) {
+  clearTimeout(typingTimer);
+  if (typing) typingTimer = setTimeout(() => setTyping(false), TYPING_STOP_MS);
+  if (typing === isTyping) return;
+  isTyping = typing;
+  socket.emit("chat:typing", typing);
+}
+
+function onTyping({ user, typing }: { user: TypingUser; typing: boolean }) {
+  if (user.id === currentUser.value?.id) return;
+  typingUsers.value = typingUsers.value.filter((other) => other.id !== user.id);
+  if (typing) typingUsers.value.push(user);
+}
+
 function joinRoom() {
+  const lastId = joined ? (messages.value.at(-1)?.id ?? 0) : null;
   socket.emit(
     "room:join",
     lotId.value,
-    (res: Ack<{ lot: RoomLot; messages: Message[]; present: PresentUser[] }>) => {
+    lastId,
+    (res: Ack<{ lot: RoomLot; messages: Message[]; present: PresentUser[]; typing: TypingUser[] }>) => {
       if (!res.ok) {
         error.value = res.error;
         lot.value = null;
         return;
       }
       error.value = "";
+      joined = true;
       onLotUpdated(res.lot);
-      messages.value = res.messages;
+      // Un message peut arriver en direct avant cette réponse
+      const received = new Set(res.messages.map((message) => message.id));
+      const live = messages.value.filter((message) => message.id > (lastId ?? 0) && !received.has(message.id));
+      messages.value = [...res.messages, ...live];
       present.value = res.present;
+      typingUsers.value = res.typing.filter((user) => user.id !== currentUser.value?.id);
+
+      const missed = lastId === null ? [] : res.messages.filter((message) => message.id > lastId);
+      missedCount.value = missed.length;
+      firstMissedId.value = missed[0]?.id ?? null;
       scrollChatToBottom();
     },
   );
@@ -70,6 +114,10 @@ function onConnect() {
 
 function onDisconnect() {
   connected.value = false;
+  sending.value = false;
+  typingUsers.value = [];
+  clearTimeout(typingTimer);
+  isTyping = false;
 }
 
 function onConnectError(err: Error) {
@@ -113,12 +161,15 @@ function deleteMessage(message: Message) {
 function sendMessage() {
   const text = draft.value.trim();
   if (!text || sending.value) return;
+  setTyping(false);
   sending.value = true;
   chatError.value = "";
   socket.emit("chat:send", text, (res: Ack) => {
     sending.value = false;
-    if (res.ok) draft.value = "";
-    else chatError.value = res.error;
+    if (res.ok) {
+      draft.value = "";
+      firstMissedId.value = null;
+    } else chatError.value = res.error;
   });
 }
 
@@ -128,6 +179,7 @@ onMounted(() => {
   socket.on("connect_error", onConnectError);
   socket.on("lot:updated", onLotUpdated);
   socket.on("chat:message", onMessage);
+  socket.on("chat:typing", onTyping);
   socket.on("chat:deleted", onMessageDeleted);
   socket.on("room:presence", onPresence);
   socket.on("room:banned", onBanned);
@@ -136,18 +188,23 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  clearTimeout(typingTimer);
   socket.emit("room:leave");
   socket.off("connect", onConnect);
   socket.off("disconnect", onDisconnect);
   socket.off("connect_error", onConnectError);
   socket.off("lot:updated", onLotUpdated);
   socket.off("chat:message", onMessage);
+  socket.off("chat:typing", onTyping);
   socket.off("chat:deleted", onMessageDeleted);
   socket.off("room:presence", onPresence);
   socket.off("room:banned", onBanned);
 });
 
 watch(lotId, () => {
+  messages.value = [];
+  joined = false;
+  setTyping(false);
   if (socket.connected) joinRoom();
 });
 </script>
@@ -215,33 +272,42 @@ watch(lotId, () => {
 
       <div ref="chatBox" class="flex-1 space-y-3 overflow-y-auto px-6 py-4">
         <p v-if="!messages.length" class="text-center text-sm text-muted">Aucun message pour le moment.</p>
-        <div
-          v-for="message in messages"
-          :key="message.id"
-          class="flex flex-col"
-          :class="message.user.id === currentUser?.id ? 'items-end' : 'items-start'"
-        >
-          <p class="text-xs text-muted">
-            <strong class="text-ink">{{ message.user.username }}</strong>
-            <span v-if="message.user.role === 'ADMIN'"> · commissaire-priseur</span>
-            · {{ formatTime(message.createdAt) }}
-            <button v-if="isAdmin" class="ml-1 cursor-pointer underline" @click="deleteMessage(message)">
-              Supprimer
-            </button>
+        <template v-for="message in messages" :key="message.id">
+          <p v-if="message.id === firstMissedId" class="border-t-2 border-orange pt-2 text-center text-xs font-semibold text-orange">
+            {{ missedCount }} {{ missedCount > 1 ? "messages reçus" : "message reçu" }} pendant votre absence
           </p>
-          <p
-            class="mt-1 max-w-[85%] rounded-2xl border-2 border-ink px-3 py-2 text-sm break-words"
-            :class="message.user.id === currentUser?.id ? 'bg-yellow' : 'bg-white'"
-          >
-            {{ message.text }}
-          </p>
-        </div>
+          <div class="flex flex-col" :class="message.user.id === currentUser?.id ? 'items-end' : 'items-start'">
+            <p class="text-xs text-muted">
+              <strong class="text-ink">{{ message.user.username }}</strong>
+              <span v-if="message.user.role === 'ADMIN'"> · commissaire-priseur</span>
+              · {{ formatTime(message.createdAt) }}
+              <button v-if="isAdmin" class="ml-1 cursor-pointer underline" @click="deleteMessage(message)">
+                Supprimer
+              </button>
+            </p>
+            <p
+              class="mt-1 max-w-[85%] rounded-2xl border-2 border-ink px-3 py-2 text-sm break-words"
+              :class="message.user.id === currentUser?.id ? 'bg-yellow' : 'bg-white'"
+            >
+              {{ message.text }}
+            </p>
+          </div>
+        </template>
       </div>
+
+      <p class="h-6 px-6 text-xs text-muted" aria-live="polite">{{ typingText }}</p>
 
       <form class="border-t-2 border-ink p-4" @submit.prevent="sendMessage">
         <p v-if="chatError" class="mb-2 text-sm font-semibold text-orange">{{ chatError }}</p>
         <div class="flex gap-2">
-          <input v-model="draft" class="input" maxlength="500" placeholder="Votre message…" :disabled="!connected" />
+          <input
+            v-model="draft"
+            class="input"
+            maxlength="500"
+            placeholder="Votre message…"
+            :disabled="!connected"
+            @input="setTyping(draft.trim() !== '')"
+          />
           <button class="btn-primary" :disabled="!connected || sending || !draft.trim()">Envoyer</button>
         </div>
       </form>

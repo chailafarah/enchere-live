@@ -1,7 +1,7 @@
 import type { Server, Socket } from "socket.io";
 import { prisma } from "../db.js";
 import { refreshDashboard } from "../services/dashboard.js";
-import { broadcastPresence, roomName, safe, type Ack } from "./room.js";
+import { broadcastPresence, roomName, safe, setTyping, type Ack } from "./room.js";
 
 export function registerModerationHandlers(io: Server, socket: Socket) {
   if (socket.data.user.role !== "ADMIN") return;
@@ -25,6 +25,7 @@ export function registerModerationHandlers(io: Server, socket: Socket) {
     // La personne peut avoir plusieurs onglets ouverts sur la salle
     for (const other of io.sockets.sockets.values()) {
       if (other.data.user.id !== target.id || other.data.lotId !== lotId) continue;
+      setTyping(other, false);
       other.data.lotId = undefined;
       await other.leave(roomName(lotId));
       other.emit("room:banned");
