@@ -2,6 +2,8 @@
 
 Site d'enchères en direct (WebSocket et SSE). Projet Web Temps Réel, ESGI 2026-2027.
 
+**Site en ligne :** https://enchere-live.belgiumcentral.cloudapp.azure.com
+
 ## Membres du groupe
 
 | Prénom | NOM | Classe |
@@ -14,7 +16,7 @@ Site d'enchères en direct (WebSocket et SSE). Projet Web Temps Réel, ESGI 2026
 - **Front :** Vue 3, Vite, Vue Router, Tailwind CSS
 - **Back :** Node.js, Express
 - **Base de données :** PostgreSQL, Prisma
-- **Lancement :** Docker Compose, Nginx
+- **Lancement :** Docker Compose, Nginx, Caddy (HTTPS du site déployé)
 
 ## Lancer le projet
 
@@ -76,11 +78,49 @@ Les fixtures contiennent aussi :
 | `POSTGRES_DB` | Nom de la base | `enchere_live` |
 | `DB_PORT` | Port de la base sur votre machine, pour Prisma en développement | `5433` |
 | `DATABASE_URL` | Adresse de la base pour Prisma en développement, hors Docker | `postgresql://enchere:enchere@localhost:5433/enchere_live` |
-
 | `JWT_SECRET` | Clé qui signe le jeton de connexion. Mettre une longue valeur aléatoire en production | `secret-de-developpement-a-changer` |
 | `COOKIE_SECURE` | `true` pour n'envoyer le cookie de connexion qu'en HTTPS, sur le site déployé | `false` |
+| `COMPOSE_PROFILES` | `prod` pour lancer aussi le service HTTPS, sur le site déployé | vide |
+| `DOMAIN` | Nom de domaine du site déployé, utilisé pour le certificat HTTPS | `localhost` |
 
 Dans Docker, le back n'utilise pas `DATABASE_URL` du `.env` : `docker-compose.yml` construit l'adresse à partir des variables `POSTGRES_*`.
+
+## Déployer sur Azure
+
+Le site tourne sur une machine virtuelle Ubuntu, avec le même Docker Compose qu'en local. Les ports 80 et 443 doivent être ouverts et la machine doit avoir un nom DNS.
+
+1. Sur la machine, installer Docker :
+
+   ```bash
+   curl -fsSL https://get.docker.com | sudo sh
+   ```
+
+2. Cloner le projet et créer le `.env` :
+
+   ```bash
+   git clone https://github.com/chailafarah/enchere-live.git
+   cd enchere-live
+   cp .env.example .env
+   ```
+
+3. Modifier ces variables dans le `.env` :
+
+   | Variable | Valeur sur le site déployé |
+   |---|---|
+   | `POSTGRES_PASSWORD` | un mot de passe créé avec `openssl rand -hex 32` |
+   | `JWT_SECRET` | une autre valeur créée avec `openssl rand -hex 32` |
+   | `COOKIE_SECURE` | `true` |
+   | `COMPOSE_PROFILES` | `prod` |
+   | `DOMAIN` | le nom DNS de la machine, sans `https://` |
+
+4. Lancer le site et charger les fixtures :
+
+   ```bash
+   sudo docker compose up --build -d
+   sudo docker compose exec back npm run seed
+   ```
+
+Le certificat HTTPS est créé automatiquement au premier lancement.
 
 ## Modifier la base de données
 
