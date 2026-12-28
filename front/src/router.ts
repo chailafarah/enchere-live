@@ -8,6 +8,7 @@ import RoomView from "./views/RoomView.vue";
 declare module "vue-router" {
   interface RouteMeta {
     public?: boolean;
+    guestOnly?: boolean;
     admin?: boolean;
   }
 }
@@ -15,8 +16,8 @@ declare module "vue-router" {
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", component: HomeView },
-    { path: "/connexion", component: LoginView, meta: { public: true } },
+    { path: "/", component: HomeView, meta: { public: true } },
+    { path: "/connexion", component: LoginView, meta: { guestOnly: true } },
     { path: "/lots/:id", component: RoomView },
     { path: "/admin", component: AdminView, meta: { admin: true } },
   ],
@@ -25,10 +26,11 @@ export const router = createRouter({
 router.beforeEach(async (to) => {
   const user = await loadUser();
 
-  if (to.meta.public) {
+  if (to.meta.public) return true;
+  if (to.meta.guestOnly) {
     return user ? (user.role === "ADMIN" ? "/admin" : "/") : true;
   }
-  if (!user) return "/connexion";
+  if (!user) return { path: "/connexion", query: { redirect: to.fullPath } };
   if (to.meta.admin && user.role !== "ADMIN") return "/";
   return true;
 });

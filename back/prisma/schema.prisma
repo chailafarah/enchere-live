@@ -52,9 +52,16 @@ model Lot {
   createdAt       DateTime  @default(now())
   bids            Bid[]
   messages        Message[]
+  photo           LotPhoto?
   bans            Ban[]
 
   @@index([status])
+}
+
+model LotPhoto {
+  lotId Int   @id
+  lot   Lot   @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  data  Bytes
 }
 
 model Bid {

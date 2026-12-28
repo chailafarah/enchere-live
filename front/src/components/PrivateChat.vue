@@ -69,7 +69,7 @@ onUnmounted(() => socket.off("private:message", onPrivateMessage));
 </script>
 
 <template>
-  <div ref="box" class="flex-1 space-y-3 overflow-y-auto px-6 py-4">
+  <div ref="box" class="flex-1 space-y-3 overflow-y-auto px-5 py-4">
     <p v-if="!messages.length" class="text-center text-sm text-muted">
       Seul {{ user.username }} verra vos messages.
     </p>
@@ -83,20 +83,20 @@ onUnmounted(() => socket.off("private:message", onPrivateMessage));
         <strong class="text-ink">{{ message.sender.username }}</strong> · {{ formatTime(message.createdAt) }}
       </p>
       <p
-        class="mt-1 max-w-[85%] rounded-2xl border-2 border-ink px-3 py-2 text-sm break-words"
-        :class="message.sender.id === currentUser?.id ? 'bg-yellow' : 'bg-white'"
+        class="mt-1 max-w-[85%] rounded-2xl px-3.5 py-2 text-sm break-words"
+        :class="message.sender.id === currentUser?.id ? 'bg-brand text-white' : 'bg-soft'"
       >
         {{ message.text }}
       </p>
     </div>
   </div>
 
-  <form class="border-t-2 border-ink p-4" @submit.prevent="send">
-    <p v-if="error" class="mb-2 text-sm font-semibold text-orange">{{ error }}</p>
+  <form class="border-t border-line p-4" @submit.prevent="send">
+    <p v-if="error" class="mb-2 text-sm font-semibold text-live">{{ error }}</p>
     <div class="flex gap-2">
       <input
         v-model="draft"
-        class="input"
+        class="input min-w-0"
         maxlength="500"
         :placeholder="`Message privé à ${user.username}…`"
         :disabled="!connected"

@@ -1,4 +1,5 @@
 import { ref } from "vue";
+import { currentUser } from "./auth";
 import { onStreamEvent, onStreamOpen } from "./stream";
 
 export type Notification = {
@@ -15,6 +16,11 @@ export const toasts = ref<Notification[]>([]);
 const TOAST_MS = 5000;
 
 export async function loadNotifications() {
+  if (!currentUser.value) {
+    notifications.value = [];
+    unread.value = 0;
+    return;
+  }
   const res = await fetch("/api/notifications");
   if (!res.ok) return;
   const data = await res.json();

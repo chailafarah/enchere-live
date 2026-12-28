@@ -24,5 +24,5 @@ onUnmounted(() => window.clearInterval(timer));
 </script>
 
 <template>
-  <span class="font-display text-5xl tabular-nums" :class="{ 'text-orange': remaining <= 30 }">{{ label }}</span>
+  <span class="tabular-nums" :class="{ 'text-live': remaining <= 30 }">{{ label }}</span>
 </template>

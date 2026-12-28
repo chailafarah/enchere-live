@@ -4,10 +4,11 @@ import { useRoute } from "vue-router";
 import { currentUser } from "../auth";
 import BidPanel from "../components/BidPanel.vue";
 import ChatImage from "../components/ChatImage.vue";
-import LotCountdown from "../components/LotCountdown.vue";
+import LiveBadges from "../components/LiveBadges.vue";
+import LotPhoto from "../components/LotPhoto.vue";
 import PrivateChat, { type PrivateMessage, type PrivateUser } from "../components/PrivateChat.vue";
 import { toJpeg } from "../images";
-import { formatPrice, formatTime, statusColors, statusLabels, type RoomLot } from "../lots";
+import { formatTime, offsetFrom, type RoomLot } from "../lots";
 import { socket, type Ack } from "../socket";
 
 type Role = "USER" | "ADMIN";
@@ -34,6 +35,7 @@ const lot = ref<RoomLot | null>(null);
 const clockOffset = ref(0);
 const messages = ref<Message[]>([]);
 const present = ref<PresentUser[]>([]);
+const bidderCount = computed(() => present.value.filter((user) => user.role !== "ADMIN").length);
 const error = ref("");
 const connected = ref(socket.connected);
 const draft = ref("");
@@ -69,7 +71,7 @@ async function scrollChatToBottom() {
 
 function onLotUpdated(updated: RoomLot) {
   lot.value = updated;
-  clockOffset.value = new Date(updated.serverTime).getTime() - Date.now();
+  clockOffset.value = offsetFrom(updated.serverTime);
 }
 
 function setTyping(typing: boolean) {
@@ -255,87 +257,46 @@ watch(lotId, () => {
 </script>
 
 <template>
-  <RouterLink to="/" class="text-sm font-semibold uppercase hover:underline">← Toutes les ventes</RouterLink>
+  <RouterLink to="/" class="text-sm font-semibold text-muted hover:text-ink">← Toutes les ventes</RouterLink>
 
   <div v-if="error && !lot" class="card mt-6 text-center">
     <p class="text-lg font-semibold">{{ error }}</p>
   </div>
 
-  <div v-else-if="lot" class="mt-6 grid gap-6 lg:grid-cols-[1fr_380px]">
-    <section class="space-y-6">
-      <div class="card">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="badge" :class="statusColors[lot.status]">{{ statusLabels[lot.status] }}</span>
-          <span v-if="!connected" class="badge bg-yellow">Reconnexion…</span>
-        </div>
-        <h1 class="mt-4 text-5xl sm:text-6xl">{{ lot.title }}</h1>
-        <p class="mt-4 text-muted">{{ lot.description }}</p>
-
-        <div class="mt-6 flex flex-wrap items-end justify-between gap-4 border-t-2 border-ink pt-6">
-          <div>
-            <p class="text-sm font-semibold uppercase text-muted">
-              {{ lot.status === "CLOSED" ? "Prix final" : "Prix actuel" }}
-            </p>
-            <p class="font-display text-5xl">{{ formatPrice(lot.currentPrice) }}</p>
-          </div>
-          <p v-if="lot.status === 'CLOSED'" class="text-sm">
-            Remporté par <strong>{{ lot.winner?.username ?? "personne" }}</strong>
-          </p>
-          <div v-else class="text-right">
-            <p class="text-sm font-semibold uppercase text-muted">
-              {{ lot.status === "OPEN" ? "Temps restant" : "Ouverture dans" }}
-            </p>
-            <LotCountdown :target="lot.endsAt ?? lot.startsAt" :clock-offset="clockOffset" />
-          </div>
+  <div
+    v-else-if="lot"
+    class="mt-4 grid items-start gap-5 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_340px_360px] xl:grid-rows-[auto_1fr]"
+  >
+    <section class="xl:row-span-2">
+      <div class="relative overflow-hidden rounded-2xl">
+        <LotPhoto :lot="lot" class="aspect-[4/3] xl:aspect-square" />
+        <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
+          <LiveBadges :status="lot.status" :people="bidderCount" />
+          <span v-if="!connected" class="badge bg-ink text-white" role="status">Reconnexion…</span>
         </div>
       </div>
-
-      <BidPanel :lot="lot" :connected="connected" />
-
-      <div class="card">
-        <h2 class="text-2xl">Dans la salle ({{ present.length }})</h2>
-        <ul class="mt-4 flex flex-wrap gap-2">
-          <li v-for="user in present" :key="user.id" class="badge" :class="user.role === 'ADMIN' ? 'bg-pink' : 'bg-sky'">
-            {{ user.username }}
-            <span v-if="user.id === currentUser?.id" class="font-normal normal-case">(vous)</span>
-            <button
-              v-if="isAdmin && user.role !== 'ADMIN'"
-              class="cursor-pointer font-normal normal-case underline"
-              :aria-label="`Exclure ${user.username}`"
-              @click="banUser(user)"
-            >
-              Exclure
-            </button>
-            <button
-              v-if="user.id !== currentUser?.id"
-              class="cursor-pointer font-normal normal-case underline"
-              :aria-label="`Écrire en privé à ${user.username}`"
-              @click="openPrivateChat(user)"
-            >
-              Message privé
-            </button>
-          </li>
-        </ul>
-        <p v-if="banError" class="mt-3 text-sm font-semibold text-orange">{{ banError }}</p>
-      </div>
+      <h1 class="mt-4 text-3xl font-black sm:text-4xl">{{ lot.title }}</h1>
+      <p class="mt-2 text-muted">{{ lot.description }}</p>
     </section>
 
-    <section class="card flex h-[560px] flex-col p-0">
-      <div class="border-b-2 border-ink px-6 py-4">
-        <h2 class="text-2xl">{{ privateUser ? `En privé avec ${privateUser.username}` : "Chat de la salle" }}</h2>
+    <BidPanel :lot="lot" :connected="connected" :clock-offset="clockOffset" />
+
+    <section class="card flex h-[560px] flex-col overflow-hidden p-0 sm:p-0 lg:col-start-2 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:h-[calc(100vh-10rem)] xl:min-h-[520px]">
+      <div class="border-b border-line px-5 py-4">
+        <h2 class="text-xl">{{ privateUser ? `En privé avec ${privateUser.username}` : "Chat de la salle" }}</h2>
         <div v-if="privateUsers.length" class="mt-3 flex flex-wrap gap-2">
-          <button class="badge cursor-pointer" :class="privateUser ? 'bg-white' : 'bg-yellow'" @click="openRoomChat">
+          <button class="badge px-3 py-1" :class="privateUser ? 'bg-soft' : 'bg-ink text-white'" @click="openRoomChat">
             Salle
           </button>
           <button
             v-for="user in privateUsers"
             :key="user.id"
-            class="badge cursor-pointer"
-            :class="privateUser?.id === user.id ? 'bg-yellow' : 'bg-white'"
+            class="badge px-3 py-1"
+            :class="privateUser?.id === user.id ? 'bg-ink text-white' : 'bg-soft'"
             @click="openPrivateChat(user)"
           >
             {{ user.username }}
-            <span v-if="privateUnread[user.id]" class="rounded-full bg-orange px-1.5 text-white">
+            <span v-if="privateUnread[user.id]" class="rounded-full bg-live px-1.5 text-white">
               {{ privateUnread[user.id] }}
             </span>
           </button>
@@ -345,10 +306,10 @@ watch(lotId, () => {
       <PrivateChat v-if="privateUser" :key="privateUser.id" :user="privateUser" :connected="connected" />
 
       <template v-else>
-        <div ref="chatBox" class="flex-1 space-y-3 overflow-y-auto px-6 py-4">
+        <div ref="chatBox" class="flex-1 space-y-3 overflow-y-auto px-5 py-4">
           <p v-if="!messages.length" class="text-center text-sm text-muted">Aucun message pour le moment.</p>
           <template v-for="message in messages" :key="message.id">
-            <p v-if="message.id === firstMissedId" class="border-t-2 border-orange pt-2 text-center text-xs font-semibold text-orange">
+            <p v-if="message.id === firstMissedId" class="border-t border-live pt-2 text-center text-xs font-semibold text-live">
               {{ missedCount }} {{ missedCount > 1 ? "messages reçus" : "message reçu" }} pendant votre absence
             </p>
             <div class="flex flex-col" :class="message.user.id === currentUser?.id ? 'items-end' : 'items-start'">
@@ -356,7 +317,7 @@ watch(lotId, () => {
                 <strong class="text-ink">{{ message.user.username }}</strong>
                 <span v-if="message.user.role === 'ADMIN'"> · commissaire-priseur</span>
                 · {{ formatTime(message.createdAt) }}
-                <button v-if="isAdmin" class="ml-1 cursor-pointer underline" @click="deleteMessage(message)">
+                <button v-if="isAdmin" class="ml-1 underline" @click="deleteMessage(message)">
                   Supprimer
                 </button>
               </p>
@@ -364,13 +325,13 @@ watch(lotId, () => {
                 v-if="message.image"
                 :data="message.image"
                 :alt="`Image envoyée par ${message.user.username}`"
-                class="mt-1 max-h-64 max-w-[85%] rounded-2xl border-2 border-ink"
+                class="mt-1 max-h-64 max-w-[85%] rounded-2xl"
                 @load="scrollChatToBottom"
               />
               <p
                 v-if="message.text"
-                class="mt-1 max-w-[85%] rounded-2xl border-2 border-ink px-3 py-2 text-sm break-words"
-                :class="message.user.id === currentUser?.id ? 'bg-yellow' : 'bg-white'"
+                class="mt-1 max-w-[85%] rounded-2xl px-3.5 py-2 text-sm break-words"
+                :class="message.user.id === currentUser?.id ? 'bg-brand text-white' : 'bg-soft'"
               >
                 {{ message.text }}
               </p>
@@ -378,17 +339,17 @@ watch(lotId, () => {
           </template>
         </div>
 
-        <p class="h-6 px-6 text-xs text-muted" aria-live="polite">{{ typingText }}</p>
+        <p class="h-6 px-5 text-xs text-muted" aria-live="polite">{{ typingText }}</p>
 
-        <form class="border-t-2 border-ink p-4" @submit.prevent="sendMessage">
-          <p v-if="chatError" class="mb-2 text-sm font-semibold text-orange">{{ chatError }}</p>
+        <form class="border-t border-line p-4" @submit.prevent="sendMessage">
+          <p v-if="chatError" class="mb-2 text-sm font-semibold text-live">{{ chatError }}</p>
           <div v-if="image" class="mb-3 flex items-center gap-3">
-            <ChatImage :key="image.size" :data="image" alt="Image à envoyer" class="h-16 rounded-xl border-2 border-ink" />
-            <button type="button" class="cursor-pointer text-sm underline" @click="image = null">Retirer</button>
+            <ChatImage :key="image.size" :data="image" alt="Image à envoyer" class="h-16 rounded-xl" />
+            <button type="button" class="text-sm underline" @click="image = null">Retirer</button>
           </div>
           <div class="flex gap-2">
             <label
-              class="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-ink bg-white focus-within:shadow-[3px_3px_0_var(--color-ink)]"
+              class="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-soft hover:bg-line focus-within:outline-2 focus-within:outline-brand"
             >
               <span class="sr-only">Ajouter une image</span>
               <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -400,7 +361,7 @@ watch(lotId, () => {
             </label>
             <input
               v-model="draft"
-              class="input"
+              class="input min-w-0"
               maxlength="500"
               placeholder="Votre message…"
               :disabled="!connected"
@@ -410,6 +371,37 @@ watch(lotId, () => {
           </div>
         </form>
       </template>
+    </section>
+
+    <section class="card lg:col-start-1 xl:col-start-2 xl:row-start-2">
+      <h2 class="text-lg">Dans la salle ({{ present.length }})</h2>
+      <ul class="mt-2 divide-y divide-line">
+        <li v-for="user in present" :key="user.id" class="flex flex-wrap items-center justify-between gap-x-3 py-2.5 text-sm">
+          <span class="font-semibold">
+            {{ user.username }}
+            <span v-if="user.id === currentUser?.id" class="font-normal text-muted">(vous)</span>
+            <span v-else-if="user.role === 'ADMIN'" class="font-normal text-muted">· commissaire-priseur</span>
+          </span>
+          <span v-if="user.id !== currentUser?.id" class="flex gap-3">
+            <button
+              class="font-semibold text-brand hover:underline"
+              :aria-label="`Écrire en privé à ${user.username}`"
+              @click="openPrivateChat(user)"
+            >
+              Message privé
+            </button>
+            <button
+              v-if="isAdmin && user.role !== 'ADMIN'"
+              class="font-semibold text-live hover:underline"
+              :aria-label="`Exclure ${user.username}`"
+              @click="banUser(user)"
+            >
+              Exclure
+            </button>
+          </span>
+        </li>
+      </ul>
+      <p v-if="banError" class="mt-3 text-sm font-semibold text-live">{{ banError }}</p>
     </section>
   </div>
 </template>

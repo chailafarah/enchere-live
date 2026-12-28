@@ -6,10 +6,7 @@ import NewsForm from "../components/NewsForm.vue";
 </script>
 
 <template>
-  <section class="py-6 text-center">
-    <p class="sticker bg-pink">Commissaire-priseur</p>
-    <h1 class="mt-3 text-6xl sm:text-8xl">Espace admin</h1>
-  </section>
+  <h1 class="text-4xl font-black sm:text-5xl">Espace admin</h1>
 
   <AdminDashboard class="mt-6" />
 

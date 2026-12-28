@@ -1,6 +1,7 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import { prisma } from "../db.js";
-import { requireAdmin, requireUser } from "../middlewares/auth.js";
+import { requireAdmin } from "../middlewares/auth.js";
+import { MAX_IMAGE_BYTES, isJpeg } from "../services/images.js";
 import { MAX_AMOUNT, broadcastLotSummary, listLots } from "../services/lots.js";
 
 const MAX_TITLE_LENGTH = 100;
@@ -12,7 +13,7 @@ const isIntegerBetween = (value: unknown, min: number, max: number) =>
 
 export const lotsRouter = Router();
 
-lotsRouter.get("/", requireUser, async (_req, res) => {
+lotsRouter.get("/", async (_req, res) => {
   res.json(await listLots());
 });
 
@@ -57,3 +58,36 @@ lotsRouter.post("/", requireAdmin, async (req, res) => {
   await broadcastLotSummary(lot.id);
   res.status(201).json({ id: lot.id });
 });
+
+lotsRouter.get("/:id/photo", async (req, res) => {
+  const lotId = Number(req.params.id);
+  const photo = Number.isInteger(lotId) ? await prisma.lotPhoto.findUnique({ where: { lotId } }) : null;
+  if (!photo) {
+    res.status(404).json({ error: "Ce lot n'a pas de photo" });
+    return;
+  }
+  res.set("Cache-Control", "no-cache").type("jpeg").send(Buffer.from(photo.data));
+});
+
+lotsRouter.put(
+  "/:id/photo",
+  requireAdmin,
+  express.raw({ type: "image/jpeg", limit: MAX_IMAGE_BYTES }),
+  async (req, res) => {
+    const lotId = Number(req.params.id);
+    const lot = Number.isInteger(lotId) ? await prisma.lot.findUnique({ where: { id: lotId } }) : null;
+    if (!lot) {
+      res.status(404).json({ error: "Ce lot n'existe pas" });
+      return;
+    }
+    if (!Buffer.isBuffer(req.body) || !isJpeg(req.body)) {
+      res.status(400).json({ error: "Cette image n'est pas valide" });
+      return;
+    }
+
+    const data = new Uint8Array(req.body);
+    await prisma.lotPhoto.upsert({ where: { lotId }, create: { lotId, data }, update: { data } });
+    await broadcastLotSummary(lotId);
+    res.status(204).end();
+  },
+);
