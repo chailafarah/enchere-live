@@ -4,7 +4,7 @@ import { prisma } from "./db.js";
 const minutes = (n: number) => new Date(Date.now() + n * 60_000);
 
 async function main() {
-  await prisma.$executeRaw`TRUNCATE "Ban", "Notification", "News", "Message", "Bid", "Lot", "User" RESTART IDENTITY CASCADE`;
+  await prisma.$executeRaw`TRUNCATE "Ban", "Notification", "News", "PrivateMessage", "Message", "Bid", "Lot", "User" RESTART IDENTITY CASCADE`;
 
   const adminHash = await bcrypt.hash("Admin123!", 10);
   const userHash = await bcrypt.hash("User123!", 10);

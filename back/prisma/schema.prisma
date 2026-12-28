@@ -1,8 +1,8 @@
 generator client {
-  provider               = "prisma-client"
-  output                 = "../src/generated/prisma"
-  moduleFormat           = "esm"
-  importFileExtension    = "js"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
 }
 
 datasource db {
@@ -21,18 +21,20 @@ enum LotStatus {
 }
 
 model User {
-  id            Int            @id @default(autoincrement())
-  email         String         @unique
-  username      String         @unique
-  passwordHash  String
-  role          Role           @default(USER)
-  createdAt     DateTime       @default(now())
-  bids          Bid[]
-  messages      Message[]
-  news          News[]
-  notifications Notification[]
-  bans          Ban[]
-  lotsWon       Lot[]          @relation("LotWinner")
+  id              Int              @id @default(autoincrement())
+  email           String           @unique
+  username        String           @unique
+  passwordHash    String
+  role            Role             @default(USER)
+  createdAt       DateTime         @default(now())
+  bids            Bid[]
+  messages        Message[]
+  news            News[]
+  notifications   Notification[]
+  bans            Ban[]
+  lotsWon         Lot[]            @relation("LotWinner")
+  privateSent     PrivateMessage[] @relation("PrivateSender")
+  privateReceived PrivateMessage[] @relation("PrivateRecipient")
 }
 
 model Lot {
@@ -70,6 +72,7 @@ model Bid {
 model Message {
   id        Int      @id @default(autoincrement())
   text      String
+  image     Bytes?
   lotId     Int
   lot       Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
   userId    Int
@@ -77,6 +80,18 @@ model Message {
   createdAt DateTime @default(now())
 
   @@index([lotId, createdAt])
+}
+
+model PrivateMessage {
+  id          Int      @id @default(autoincrement())
+  text        String
+  senderId    Int
+  sender      User     @relation("PrivateSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipientId Int
+  recipient   User     @relation("PrivateRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@index([senderId, recipientId])
 }
 
 model News {
