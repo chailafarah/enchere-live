@@ -12,9 +12,11 @@ export type Lot = {
   startsAt: string;
   endsAt: string | null;
   winner: { username: string } | null;
+  hasPhoto: boolean;
+  serverTime: string;
 };
 
-export type LotSummary = Lot & { bidCount: number };
+export type LotSummary = Lot & { bidCount: number; bidders: number };
 
 export type Bid = {
   id: number;
@@ -23,18 +25,18 @@ export type Bid = {
   user: { id: number; username: string };
 };
 
-export type RoomLot = Lot & { bids: Bid[]; serverTime: string };
+export type RoomLot = Lot & { bids: Bid[] };
 
 export const statusLabels: Record<LotStatus, string> = {
   SCHEDULED: "À venir",
-  OPEN: "En cours",
+  OPEN: "En direct",
   CLOSED: "Terminé",
 };
 
 export const statusColors: Record<LotStatus, string> = {
-  SCHEDULED: "bg-sky",
-  OPEN: "bg-orange text-white",
-  CLOSED: "bg-white",
+  SCHEDULED: "bg-white text-ink ring-1 ring-line",
+  OPEN: "bg-live text-white",
+  CLOSED: "bg-ink text-white",
 };
 
 export const formatPrice = (value: number) => `${value.toLocaleString("fr-FR")} €`;
@@ -42,6 +44,12 @@ export const formatPrice = (value: number) => `${value.toLocaleString("fr-FR")} 
 export const formatTime = (date: string) =>
   new Date(date).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
+export const photoUrl = (lotId: number) => `/api/lots/${lotId}/photo`;
+
+// Écart entre l'horloge du serveur et celle du navigateur, pour les comptes à rebours
+export const offsetFrom = (serverTime: string) => new Date(serverTime).getTime() - Date.now();
+
+export const clockOffset = ref(0);
 export const lots = ref<LotSummary[]>([]);
 export const lotsStatus = ref<"loading" | "ready" | "error">("loading");
 
@@ -50,6 +58,7 @@ export async function loadLots() {
     const res = await fetch("/api/lots");
     if (!res.ok) throw new Error();
     lots.value = await res.json();
+    if (lots.value[0]) clockOffset.value = offsetFrom(lots.value[0].serverTime);
     lotsStatus.value = "ready";
   } catch {
     lotsStatus.value = "error";
@@ -75,9 +84,19 @@ export async function createLot(lot: NewLot): Promise<number> {
   return data.id;
 }
 
+export async function uploadLotPhoto(lotId: number, photo: Blob) {
+  const res = await fetch(photoUrl(lotId), {
+    method: "PUT",
+    headers: { "Content-Type": "image/jpeg" },
+    body: photo,
+  });
+  if (!res.ok) throw new Error("Le lot est créé, mais sa photo n'a pas pu être envoyée");
+}
+
 onStreamOpen(loadLots);
 
 onStreamEvent<LotSummary>("lot", (lot) => {
+  clockOffset.value = offsetFrom(lot.serverTime);
   lots.value = [...lots.value.filter((item) => item.id !== lot.id), lot].sort(
     (a, b) => a.startsAt.localeCompare(b.startsAt) || a.id - b.id,
   );

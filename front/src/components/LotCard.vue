@@ -1,31 +1,33 @@
 <script setup lang="ts">
-import { formatPrice, formatTime, statusColors, statusLabels, type LotSummary } from "../lots";
+import { clockOffset, formatPrice, formatTime, type LotSummary } from "../lots";
+import LiveBadges from "./LiveBadges.vue";
+import LotCountdown from "./LotCountdown.vue";
+import LotPhoto from "./LotPhoto.vue";
 
 defineProps<{ lot: LotSummary }>();
 </script>
 
 <template>
-  <RouterLink :to="`/lots/${lot.id}`" class="card flex flex-col transition hover:-translate-y-1">
-    <div class="flex items-center justify-between gap-2">
-      <span class="badge" :class="statusColors[lot.status]">{{ statusLabels[lot.status] }}</span>
-      <span class="text-sm text-muted">{{ lot.bidCount }} {{ lot.bidCount > 1 ? "offres" : "offre" }}</span>
+  <RouterLink :to="`/lots/${lot.id}`" class="group flex flex-col rounded-2xl">
+    <div class="relative overflow-hidden rounded-2xl">
+      <LotPhoto :lot="lot" class="aspect-square transition-transform duration-300 group-hover:scale-[1.03]" />
+      <LiveBadges :status="lot.status" :people="lot.bidders" class="absolute top-3 left-3" />
     </div>
 
-    <h3 class="mt-4 text-3xl">{{ lot.title }}</h3>
-    <p class="mt-3 flex-1 text-sm text-muted">{{ lot.description }}</p>
-
-    <div class="mt-6 flex flex-wrap items-end justify-between gap-3 border-t-2 border-ink pt-4">
-      <div>
-        <p class="text-xs font-semibold uppercase text-muted">
-          {{ lot.status === "CLOSED" ? "Prix final" : "Prix actuel" }}
-        </p>
-        <p class="font-display text-3xl">{{ formatPrice(lot.currentPrice) }}</p>
-      </div>
-      <p v-if="lot.status === 'CLOSED'" class="text-sm">
-        Remporté par <strong>{{ lot.winner?.username ?? "personne" }}</strong>
+    <h3 class="mt-3 text-lg group-hover:underline">{{ lot.title }}</h3>
+    <div class="mt-1 flex items-baseline justify-between gap-3">
+      <p class="font-display text-xl font-extrabold">{{ formatPrice(lot.currentPrice) }}</p>
+      <LotCountdown
+        v-if="lot.status === 'OPEN' && lot.endsAt"
+        :target="lot.endsAt"
+        :clock-offset="clockOffset"
+        class="font-semibold"
+      />
+      <p v-else-if="lot.status === 'SCHEDULED'" class="text-sm text-muted">Ouvre à {{ formatTime(lot.startsAt) }}</p>
+      <p v-else class="truncate text-sm text-muted">
+        {{ lot.winner ? `Remporté par ${lot.winner.username}` : "Non vendu" }}
       </p>
-      <p v-else-if="lot.status === 'SCHEDULED'" class="text-sm">Ouverture à {{ formatTime(lot.startsAt) }}</p>
-      <p v-else-if="lot.endsAt" class="text-sm">Fin prévue à {{ formatTime(lot.endsAt) }}</p>
     </div>
+    <p class="text-sm text-muted">{{ lot.bidCount }} {{ lot.bidCount > 1 ? "offres" : "offre" }}</p>
   </RouterLink>
 </template>

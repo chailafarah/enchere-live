@@ -2,12 +2,12 @@ import type { Server, Socket } from "socket.io";
 import type { SessionUser } from "../auth.js";
 import { prisma } from "../db.js";
 import { refreshDashboard } from "../services/dashboard.js";
-import { getLotState } from "../services/lots.js";
+import { MAX_IMAGE_BYTES, isJpeg } from "../services/images.js";
+import { broadcastLotSummary, getLotState } from "../services/lots.js";
 
 export type Ack = (response: { ok: true; [key: string]: unknown } | { ok: false; error: string }) => void;
 
 export const MAX_MESSAGE_LENGTH = 500;
-const MAX_IMAGE_BYTES = 1_000_000;
 export const HISTORY_SIZE = 50;
 const MAX_MISSED = 500;
 
@@ -33,9 +33,6 @@ const messageSelect = {
   user: { select: { id: true, username: true, role: true } },
 } as const;
 
-// Le front convertit toutes les images en JPEG avant l'envoi
-const isJpeg = (data: Buffer) => data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
-
 export async function presentUsers(io: Server, lotId: number) {
   const sockets = await io.in(roomName(lotId)).fetchSockets();
   const users = new Map<number, SessionUser>();
@@ -45,7 +42,7 @@ export async function presentUsers(io: Server, lotId: number) {
 
 export async function broadcastPresence(io: Server, lotId: number) {
   io.to(roomName(lotId)).emit("room:presence", await presentUsers(io, lotId));
-  refreshDashboard();
+  await broadcastLotSummary(lotId);
 }
 
 async function typingUsers(io: Server, lotId: number) {
@@ -107,7 +104,7 @@ export function registerRoomHandlers(io: Server, socket: Socket) {
       typing: await typingUsers(io, id),
     });
     socket.to(roomName(id)).emit("room:presence", await presentUsers(io, id));
-    refreshDashboard();
+    await broadcastLotSummary(id);
   }));
 
   socket.on("room:leave", safe(leaveCurrentRoom));

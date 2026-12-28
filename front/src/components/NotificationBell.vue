@@ -22,7 +22,7 @@ onUnmounted(() => document.removeEventListener("click", closeOnOutsideClick));
 <template>
   <div ref="root" class="relative">
     <button
-      class="relative flex size-10 items-center justify-center rounded-full border-2 border-ink bg-white"
+      class="relative flex size-10 items-center justify-center rounded-full border border-line bg-white hover:bg-soft"
       :aria-label="`Notifications (${unread} non lues)`"
       @click="toggle"
     >
@@ -32,16 +32,16 @@ onUnmounted(() => document.removeEventListener("click", closeOnOutsideClick));
       </svg>
       <span
         v-if="unread"
-        class="absolute -top-1.5 -right-1.5 flex min-w-5 items-center justify-center rounded-full border-2 border-ink bg-orange px-1 text-[11px] font-bold text-white"
+        class="absolute -top-1.5 -right-1.5 flex min-w-5 items-center justify-center rounded-full bg-live px-1 text-[11px] font-bold text-white"
       >
         {{ unread > 9 ? "9+" : unread }}
       </span>
     </button>
 
-    <div v-if="open" class="card absolute right-0 z-20 mt-3 w-80 p-0">
-      <h2 class="border-b-2 border-ink px-5 py-3 text-xl">Notifications</h2>
+    <div v-if="open" class="card absolute -right-14 z-20 mt-3 w-80 max-w-[calc(100vw-2rem)] p-0 shadow-lg sm:right-0 sm:p-0">
+      <h2 class="border-b border-line px-5 py-3 text-xl">Notifications</h2>
       <p v-if="!notifications.length" class="px-5 py-6 text-center text-sm text-muted">Aucune notification.</p>
-      <ul v-else class="max-h-96 divide-y-2 divide-ink/10 overflow-y-auto">
+      <ul v-else class="max-h-96 divide-y divide-line overflow-y-auto">
         <li v-for="notification in notifications" :key="notification.id" class="px-5 py-3">
           <p class="text-sm">{{ notification.text }}</p>
           <p class="mt-1 text-xs text-muted">{{ formatTime(notification.createdAt) }}</p>
@@ -52,7 +52,7 @@ onUnmounted(() => document.removeEventListener("click", closeOnOutsideClick));
 
   <Teleport to="body">
     <div class="fixed right-6 bottom-6 z-30 flex w-80 max-w-[calc(100vw-3rem)] flex-col gap-3">
-      <div v-for="toast in toasts" :key="toast.id" class="card bg-yellow px-5 py-4" role="status">
+      <div v-for="toast in toasts" :key="toast.id" class="rounded-2xl bg-ink px-5 py-4 text-white shadow-lg" role="status">
         <p class="text-sm font-semibold">{{ toast.text }}</p>
       </div>
     </div>

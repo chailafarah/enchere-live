@@ -18,6 +18,8 @@ function countBiddersByLot(server: Server) {
   return bidders;
 }
 
+export const biddersInRoom = (lotId: number) => (io ? (countBiddersByLot(io).get(lotId)?.size ?? 0) : 0);
+
 async function getDashboard(server: Server) {
   const bidders = countBiddersByLot(server);
   const lots = await prisma.lot.findMany({

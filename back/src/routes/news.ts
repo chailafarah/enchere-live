@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
-import { requireAdmin, requireUser } from "../middlewares/auth.js";
+import { requireAdmin } from "../middlewares/auth.js";
 import { sendToAll } from "../sse/stream.js";
 
 const LIST_SIZE = 20;
@@ -11,7 +11,7 @@ const newsSelect = { id: true, title: true, content: true, createdAt: true } as 
 
 export const newsRouter = Router();
 
-newsRouter.get("/", requireUser, async (_req, res) => {
+newsRouter.get("/", async (_req, res) => {
   res.json(await prisma.news.findMany({ orderBy: { id: "desc" }, take: LIST_SIZE, select: newsSelect }));
 });
 

@@ -1,6 +1,6 @@
 import { prisma } from "../db.js";
 import { sendToAll } from "../sse/stream.js";
-import { refreshDashboard } from "./dashboard.js";
+import { biddersInRoom, refreshDashboard } from "./dashboard.js";
 
 export const MAX_AMOUNT = 1_000_000;
 
@@ -14,9 +14,17 @@ export async function listLots(lotId?: number) {
     include: {
       winner: { select: { username: true } },
       _count: { select: { bids: true } },
+      photo: { select: { lotId: true } },
     },
   });
-  return lots.map(({ _count, ...lot }) => ({ ...lot, bidCount: _count.bids }));
+  const serverTime = new Date();
+  return lots.map(({ _count, photo, ...lot }) => ({
+    ...lot,
+    bidCount: _count.bids,
+    bidders: biddersInRoom(lot.id),
+    hasPhoto: photo !== null,
+    serverTime,
+  }));
 }
 
 export async function broadcastLotSummary(lotId: number) {
@@ -30,6 +38,7 @@ export async function getLotState(lotId: number) {
     where: { id: lotId },
     include: {
       winner: { select: { username: true } },
+      photo: { select: { lotId: true } },
       bids: {
         orderBy: { amount: "desc" },
         take: LAST_BIDS,
@@ -37,7 +46,9 @@ export async function getLotState(lotId: number) {
       },
     },
   });
-  return lot && { ...lot, serverTime: new Date() };
+  if (!lot) return null;
+  const { photo, ...state } = lot;
+  return { ...state, hasPhoto: photo !== null, serverTime: new Date() };
 }
 
 export async function placeBid(lotId: number, userId: number, amount: number): Promise<boolean> {

@@ -15,21 +15,21 @@ const stats = computed(() => {
 
 <template>
   <section class="card">
-    <h2 class="text-2xl">Tableau de bord</h2>
+    <h2 class="text-xl">Tableau de bord</h2>
     <p v-if="!dashboard" class="mt-4 text-sm text-muted">Chargement…</p>
 
     <template v-else>
       <dl class="mt-5 grid gap-4 sm:grid-cols-3">
-        <div v-for="stat in stats" :key="stat.label" class="rounded-2xl border-2 border-ink p-4">
+        <div v-for="stat in stats" :key="stat.label" class="rounded-xl bg-soft p-4">
           <dt class="text-sm text-muted">{{ stat.label }}</dt>
-          <dd class="mt-1 font-display text-4xl tabular-nums">{{ stat.value }}</dd>
+          <dd class="mt-1 font-display text-4xl font-extrabold tabular-nums">{{ stat.value }}</dd>
         </div>
       </dl>
 
       <p v-if="!dashboard.rooms.length" class="mt-6 text-sm text-muted">Aucune salle active.</p>
       <div v-else class="mt-6 overflow-x-auto">
         <table class="w-full min-w-[680px] text-left text-sm">
-          <thead class="border-b-2 border-ink">
+          <thead class="border-b border-line text-muted">
             <tr>
               <th class="py-2 pr-4">Salle</th>
               <th class="py-2 pr-4">Statut</th>
@@ -40,7 +40,7 @@ const stats = computed(() => {
               <th class="py-2 text-right">Horaire</th>
             </tr>
           </thead>
-          <tbody class="divide-y-2 divide-ink/10 tabular-nums">
+          <tbody class="divide-y divide-line tabular-nums">
             <tr v-for="room in dashboard.rooms" :key="room.id">
               <td class="py-3 pr-4 font-semibold">
                 <RouterLink :to="`/lots/${room.id}`" class="hover:underline">{{ room.title }}</RouterLink>
