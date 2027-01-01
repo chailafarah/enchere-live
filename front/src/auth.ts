@@ -24,11 +24,11 @@ export async function loadUser(): Promise<User | null> {
   return currentUser.value;
 }
 
-export async function login(email: string, password: string): Promise<User> {
-  const res = await fetch("/api/auth/login", {
+async function openSession(path: string, body: object): Promise<User> {
+  const res = await fetch(`/api/auth/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(body),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error ?? "Connexion impossible");
@@ -36,6 +36,11 @@ export async function login(email: string, password: string): Promise<User> {
   loaded = true;
   return data;
 }
+
+export const login = (email: string, password: string) => openSession("login", { email, password });
+
+export const register = (username: string, email: string, password: string) =>
+  openSession("register", { username, email, password });
 
 export async function logout(): Promise<void> {
   await fetch("/api/auth/logout", { method: "POST" });

@@ -1,21 +1,30 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { login } from "../auth";
+import { login, register } from "../auth";
 import AppLogo from "../components/AppLogo.vue";
 
 const route = useRoute();
 const router = useRouter();
+const isRegister = computed(() => route.path === "/inscription");
+const username = ref("");
 const email = ref("");
 const password = ref("");
 const error = ref("");
 const loading = ref(false);
 
+watch(isRegister, () => {
+  error.value = "";
+  password.value = "";
+});
+
 async function onSubmit() {
   error.value = "";
   loading.value = true;
   try {
-    const user = await login(email.value, password.value);
+    const user = isRegister.value
+      ? await register(username.value, email.value, password.value)
+      : await login(email.value, password.value);
     const redirect = route.query.redirect;
     const home = user.role === "ADMIN" ? "/admin" : "/";
     await router.push(typeof redirect === "string" && redirect.startsWith("/") ? redirect : home);
@@ -43,21 +52,50 @@ async function onSubmit() {
     </section>
 
     <section class="flex flex-col justify-center p-8 sm:p-10">
-      <h2 class="text-3xl">Connexion</h2>
+      <h2 class="text-3xl">{{ isRegister ? "Créer un compte" : "Connexion" }}</h2>
       <form class="mt-6 space-y-5" @submit.prevent="onSubmit">
+        <label v-if="isRegister" class="block">
+          <span class="label">Pseudo</span>
+          <input
+            v-model="username"
+            autocomplete="username"
+            minlength="3"
+            maxlength="20"
+            placeholder="Visible dans la salle"
+            required
+            class="input"
+          />
+        </label>
         <label class="block">
           <span class="label">Email</span>
           <input v-model="email" type="email" autocomplete="email" placeholder="vous@exemple.fr" required class="input" />
         </label>
         <label class="block">
           <span class="label">Mot de passe</span>
-          <input v-model="password" type="password" autocomplete="current-password" required class="input" />
+          <input
+            v-model="password"
+            type="password"
+            :autocomplete="isRegister ? 'new-password' : 'current-password'"
+            :minlength="isRegister ? 8 : undefined"
+            :placeholder="isRegister ? '8 caractères minimum' : ''"
+            required
+            class="input"
+          />
         </label>
         <p v-if="error" class="text-sm font-semibold text-live" role="alert">{{ error }}</p>
         <button type="submit" :disabled="loading" class="btn-primary w-full py-3 text-base">
-          {{ loading ? "Connexion…" : "Se connecter" }}
+          {{ loading ? "Un instant…" : isRegister ? "Créer mon compte" : "Se connecter" }}
         </button>
       </form>
+      <p class="mt-6 text-sm">
+        {{ isRegister ? "Déjà un compte ?" : "Pas encore de compte ?" }}
+        <RouterLink
+          :to="{ path: isRegister ? '/connexion' : '/inscription', query: route.query }"
+          class="font-semibold text-brand underline"
+        >
+          {{ isRegister ? "Se connecter" : "Créer un compte" }}
+        </RouterLink>
+      </p>
     </section>
   </div>
 </template>

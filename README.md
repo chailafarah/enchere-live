@@ -63,6 +63,8 @@ La commande `docker compose exec back npm run seed` vide la base puis la remplit
 | User (enchérisseur) | `chaimaa@enchere.test` | `User123!` |
 | User (enchérisseur) | `farid@enchere.test` | `User123!` |
 
+On peut aussi créer un compte enchérisseur sur la page `/inscription`. Il est supprimé si on relance les fixtures.
+
 Les fixtures contiennent aussi :
 
 - 4 lots : 2 en vente pendant 10 et 15 minutes, 1 prévu dans une heure, 1 terminé

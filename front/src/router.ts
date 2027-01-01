@@ -18,6 +18,7 @@ export const router = createRouter({
   routes: [
     { path: "/", component: HomeView, meta: { public: true } },
     { path: "/connexion", component: LoginView, meta: { guestOnly: true } },
+    { path: "/inscription", component: LoginView, meta: { guestOnly: true } },
     { path: "/lots/:id", component: RoomView },
     { path: "/admin", component: AdminView, meta: { admin: true } },
   ],
