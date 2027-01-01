@@ -27,7 +27,7 @@ async function onLogout() {
 </script>
 
 <template>
-  <header v-if="route.path !== '/connexion'" class="sticky top-0 z-10 border-b border-line bg-white">
+  <header v-if="!route.meta.guestOnly" class="sticky top-0 z-10 border-b border-line bg-white">
     <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
       <div class="flex items-center gap-8">
         <RouterLink to="/" aria-label="Accueil"><AppLogo class="h-6 sm:h-9" /></RouterLink>
