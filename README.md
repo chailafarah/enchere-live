@@ -4,6 +4,8 @@ Site d'enchères en direct (WebSocket et SSE). Projet Web Temps Réel, ESGI 2026
 
 **Site en ligne :** https://enchere-live.belgiumcentral.cloudapp.azure.com
 
+**Présentation :** [3 slides en PDF](docs/presentation.pdf)
+
 ## Membres du groupe
 
 | Prénom | NOM | Classe |
